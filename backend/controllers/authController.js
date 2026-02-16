@@ -1,0 +1,230 @@
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+
+/**
+ * Generate JWT Token
+ * @param {string} id - User ID to encode in the token
+ * @returns {string} - Signed JWT token
+ */
+const generateToken = (id) => {
+  return jwt.sign({ id }, process.env.JWT_SECRET || 'your-secret-key-here', {
+    expiresIn: '30d',
+  });
+};
+
+/**
+ * IIIT Email Regex
+ * Matches emails ending with @iiit.ac.in (with optional sub-domain)
+ * Examples: user@iiit.ac.in, user@students.iiit.ac.in
+ */
+const IIIT_EMAIL_REGEX = /@(.+\.)?iiit\.ac\.in$/i;
+
+// =========================================================================
+// register  –  PUBLIC  –  Participants ONLY
+// =========================================================================
+
+/**
+ * @desc    Register a new Participant
+ * @route   POST /api/auth/register
+ * @access  Public
+ *
+ * STRICT RULES:
+ *  1. This endpoint is ONLY for creating Participant accounts.
+ *  2. The role is hardcoded to "participant" – no role field accepted.
+ *  3. Email MUST match the IIIT regex (@iiit.ac.in).
+ *  4. Admin & Organizer accounts CANNOT be created through this endpoint.
+ */
+const register = async (req, res) => {
+  try {
+    const { name, email, password, contact } = req.body;
+
+    // ── 1. Validate required fields ──────────────────────────────────
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide name, email, and password',
+      });
+    }
+
+    // ── 2. Enforce IIIT email for participants ───────────────────────
+    if (!IIIT_EMAIL_REGEX.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'Registration is only for IIIT students. Please use your @iiit.ac.in email address.',
+      });
+    }
+
+    // ── 3. Check duplicate ───────────────────────────────────────────
+    const existing = await User.findOne({ email });
+    if (existing) {
+      return res.status(400).json({
+        success: false,
+        message: 'A user with this email already exists',
+      });
+    }
+
+    // ── 4. Create participant (role hardcoded) ───────────────────────
+    const userData = {
+      name,
+      email,
+      password,
+      role: 'participant', // HARDCODED – never trust client for role
+    };
+    if (contact) userData.contact = contact;
+
+    const user = await User.create(userData);
+
+    // ── 5. Return token + user data ──────────────────────────────────
+    const token = generateToken(user._id);
+
+    res.status(201).json({
+      success: true,
+      message: 'Registration successful',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        contact: user.contact || null,
+        createdAt: user.createdAt,
+      },
+      token,
+    });
+  } catch (error) {
+    console.error('Register Error:', error);
+
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'A user with this email already exists',
+      });
+    }
+
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ success: false, message: messages.join(', ') });
+    }
+
+    res.status(500).json({
+      success: false,
+      message: 'Server error during registration',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
+// =========================================================================
+// login  –  PUBLIC  –  ALL roles
+// =========================================================================
+
+/**
+ * @desc    Authenticate any existing user (Participant, Organizer, Admin)
+ * @route   POST /api/auth/login
+ * @access  Public
+ *
+ * Returns the user's role so the frontend can redirect accordingly:
+ *   participant → /events
+ *   organizer   → /organizer
+ *   admin       → /admin
+ */
+const login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    // ── 1. Validate input ────────────────────────────────────────────
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide email and password',
+      });
+    }
+
+    // ── 2. Find user (include password for comparison) ───────────────
+    const user = await User.findOne({ email }).select('+password');
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email or password',
+      });
+    }
+
+    // ── 3. Verify password ───────────────────────────────────────────
+    const isMatch = await user.matchPassword(password);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email or password',
+      });
+    }
+
+    // ── 4. Generate token ────────────────────────────────────────────
+    const token = generateToken(user._id);
+
+    // ── 5. Return token + user data + role ───────────────────────────
+    res.status(200).json({
+      success: true,
+      message: 'Login successful',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        contact: user.contact || null,
+        interests: user.interests,
+        followedOrganizers: user.followedOrganizers,
+        createdAt: user.createdAt,
+      },
+      token,
+    });
+  } catch (error) {
+    console.error('Login Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error during authentication',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
+// =========================================================================
+// getMe  –  PRIVATE  –  any authenticated user
+// =========================================================================
+
+/**
+ * @desc    Get current logged-in user's profile
+ * @route   GET /api/auth/me
+ * @access  Private (requires JWT)
+ */
+const getMe = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        contact: user.contact || null,
+        interests: user.interests,
+        followedOrganizers: user.followedOrganizers,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      },
+    });
+  } catch (error) {
+    console.error('GetMe Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error retrieving user profile',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
+module.exports = { register, login, getMe };
