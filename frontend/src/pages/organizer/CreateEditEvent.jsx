@@ -351,6 +351,8 @@ const CreateEditEvent = () => {
 
     if (formData.price === '' || formData.price === undefined || formData.price === null) {
       errs.price = 'Price is required (enter 0 for free events)';
+    } else if (isNaN(Number(formData.price)) || formData.price.toString().trim() === '') {
+      errs.price = 'Please enter a valid number';
     } else if (Number(formData.price) < 0) {
       errs.price = 'Price cannot be negative';
     }
@@ -743,11 +745,11 @@ const CreateEditEvent = () => {
                 <label className="form-label" htmlFor="price">Price (₹) *</label>
                 <input
                   className={`form-input ${errors.price ? 'form-input--error' : ''}`}
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                   id="price"
                   name="price"
                   placeholder="0 for free events"
-                  min="0"
                   value={formData.price}
                   onChange={handleChange}
                   disabled={isFieldDisabled('price') || loading}
