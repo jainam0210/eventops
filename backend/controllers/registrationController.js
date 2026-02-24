@@ -13,7 +13,7 @@ const registerForEvent = async (req, res) => {
     const { eventId } = req.params;
     const userId = req.user._id;
 
-    
+
     const event = await Event.findById(eventId);
     if (!event) {
       return res.status(404).json({
@@ -22,7 +22,7 @@ const registerForEvent = async (req, res) => {
       });
     }
 
-    
+
     if (event.status !== 'Published' && event.status !== 'Ongoing') {
       return res.status(400).json({
         success: false,
@@ -33,7 +33,7 @@ const registerForEvent = async (req, res) => {
       });
     }
 
-    
+
     if (event.registrationDeadline && new Date() > new Date(event.registrationDeadline)) {
       return res.status(400).json({
         success: false,
@@ -41,13 +41,13 @@ const registerForEvent = async (req, res) => {
       });
     }
 
-    
+
     let totalAmount = 0;
     let merchSelectionsToSave;
     let teamDataToSave = {};
 
     if (event.type === 'normal') {
-      
+
       const existing = await Registration.findOne({
         userId,
         eventId,
@@ -60,7 +60,7 @@ const registerForEvent = async (req, res) => {
         });
       }
 
-      
+
       let slotsToDecrement = 1;
       if (event.isTeamEvent) {
         const { teamName, teamMembers } = req.body;
@@ -79,7 +79,7 @@ const registerForEvent = async (req, res) => {
           });
         }
 
-        
+
         const teamSize = teamMembers.length;
 
         if (teamSize < event.minTeamSize || teamSize > event.maxTeamSize) {
@@ -97,7 +97,7 @@ const registerForEvent = async (req, res) => {
         };
       }
 
-      
+
       if (
         event.registrationLimit &&
         (event.registrationCount + slotsToDecrement) > event.registrationLimit
@@ -112,7 +112,7 @@ const registerForEvent = async (req, res) => {
 
       totalAmount = event.price || 0;
 
-      
+
       if (event.price > 0 && !event.isTeamEvent) {
         const { paymentProof } = req.body;
         if (!paymentProof || typeof paymentProof !== 'string' || !paymentProof.trim()) {
@@ -123,7 +123,7 @@ const registerForEvent = async (req, res) => {
         }
       }
     } else if (event.type === 'merchandise') {
-      
+
       const { merchandiseSelections, paymentReceipt } = req.body;
       if (
         !merchandiseSelections ||
@@ -136,7 +136,7 @@ const registerForEvent = async (req, res) => {
         });
       }
 
-      
+
       if (!paymentReceipt || typeof paymentReceipt !== 'string' || !paymentReceipt.trim()) {
         return res.status(400).json({
           success: false,
@@ -144,7 +144,7 @@ const registerForEvent = async (req, res) => {
         });
       }
 
-      
+
       const totalQty = merchandiseSelections.reduce((s, m) => s + (m.quantity || 1), 0);
       if (event.merchandiseConfig.purchaseLimit && totalQty > event.merchandiseConfig.purchaseLimit) {
         return res.status(400).json({
@@ -153,15 +153,15 @@ const registerForEvent = async (req, res) => {
         });
       }
 
-      
-      
-      
+
+
+
       merchSelectionsToSave = [];
 
       for (const sel of merchandiseSelections) {
         const { itemName, variant, quantity = 1 } = sel;
 
-        
+
         const itemConfig = event.merchandiseConfig.items.find(
           (i) => i.name === itemName
         );
@@ -172,7 +172,7 @@ const registerForEvent = async (req, res) => {
           });
         }
 
-        
+
         if (itemConfig.variants.length > 0 && variant) {
           if (!itemConfig.variants.includes(variant)) {
             return res.status(400).json({
@@ -182,7 +182,7 @@ const registerForEvent = async (req, res) => {
           }
         }
 
-        
+
         if (itemConfig.stock < quantity) {
           return res.status(400).json({
             success: false,
@@ -201,14 +201,14 @@ const registerForEvent = async (req, res) => {
       }
     }
 
-    
+
     const ticketId = uuidv4();
 
-    
+
     const isPaidNormal = event.type === 'normal' && (event.price || 0) > 0;
     const needsApproval = event.type === 'merchandise' || isPaidNormal;
 
-    
+
     let qrDataUrl = null;
     if (!needsApproval) {
       qrDataUrl = await generateTicketQR({
@@ -218,7 +218,7 @@ const registerForEvent = async (req, res) => {
       });
     }
 
-    
+
     const registrationData = {
       ticketId,
       userId,
@@ -227,7 +227,7 @@ const registerForEvent = async (req, res) => {
       totalAmount,
     };
 
-    
+
     if (qrDataUrl) {
       registrationData.qrCode = qrDataUrl;
     }
@@ -252,13 +252,13 @@ const registerForEvent = async (req, res) => {
 
     const registration = await Registration.create(registrationData);
 
-    
+
     if (!needsApproval) {
-      
+
       const incrementBy = teamDataToSave.teamSize || 1;
 
-      
-      
+
+
       const updateFields = { $inc: { registrationCount: incrementBy } };
       if (event.status === 'Published' && (event.registrationCount || 0) === 0) {
         updateFields.$set = { formLocked: true };
@@ -266,15 +266,15 @@ const registerForEvent = async (req, res) => {
       await Event.findByIdAndUpdate(eventId, updateFields);
     }
 
-    
+
     if (!needsApproval) {
       const user = await Participant.findById(userId).select('firstName lastName email');
       const eventDateStr = event.startDate
         ? new Date(event.startDate).toLocaleDateString('en-IN', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          })
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })
         : 'TBD';
 
       await sendTicketEmail(
@@ -290,7 +290,7 @@ const registerForEvent = async (req, res) => {
       );
     }
 
-    
+
     const responseMessage =
       event.type === 'merchandise'
         ? 'Order placed! Your payment is pending organizer approval.'
@@ -339,7 +339,7 @@ const getMyRegistrations = async (req, res) => {
     const registrations = await Registration.find({ userId: req.user._id })
       .populate({
         path: 'eventId',
-        select: 'name type startDate endDate price organizerId tags status isTeamEvent venue',
+        select: 'name type startDate endDate price organizerId tags status isTeamEvent venue upiId',
         populate: {
           path: 'organizerId',
           select: 'firstName lastName email category',
@@ -391,7 +391,7 @@ const getRegistrationById = async (req, res) => {
       });
     }
 
-    
+
     const isOwner = registration.userId._id.toString() === req.user._id.toString();
     const isAdmin = req.user.role === 'admin';
     if (!isOwner && !isAdmin) {
@@ -445,7 +445,7 @@ const cancelRegistration = async (req, res) => {
     const isOwner = registration.userId.toString() === req.user._id.toString();
     const isAdmin = req.user.role === 'admin';
 
-    
+
     if (registration.teamId) {
       const team = await Team.findById(registration.teamId);
       const isLeader = team && team.leaderId.toString() === req.user._id.toString();
@@ -457,7 +457,7 @@ const cancelRegistration = async (req, res) => {
         });
       }
 
-      
+
       const teamRegistrations = await Registration.find({
         teamId: team._id,
         status: { $ne: 'Cancelled' },
@@ -473,7 +473,7 @@ const cancelRegistration = async (req, res) => {
         cancelledCount++;
       }
 
-      
+
       const event = await Event.findById(registration.eventId);
       if (event) {
         event.registrationCount = Math.max(0, (event.registrationCount || 0) - cancelledCount);
@@ -494,7 +494,7 @@ const cancelRegistration = async (req, res) => {
       });
     }
 
-    
+
     if (!isOwner && !isAdmin) {
       return res.status(403).json({
         success: false,
@@ -502,22 +502,22 @@ const cancelRegistration = async (req, res) => {
       });
     }
 
-    
+
     registration.status = 'Cancelled';
-    
+
     if (registration.paymentStatus === 'Approved' || registration.paymentStatus === 'Pending') {
       registration.paymentStatus = 'Refunded';
     }
     await registration.save();
 
-    
-    
-    
+
+
+
     const needsApproval =
       (registration.merchandiseSelections && registration.merchandiseSelections.length > 0) ||
       registration.paymentProof;
 
-    const wasApproved = registration.paymentStatus === 'Refunded'; 
+    const wasApproved = registration.paymentStatus === 'Refunded';
     const shouldDecrement = !needsApproval || wasApproved;
 
     if (shouldDecrement) {
@@ -527,7 +527,7 @@ const cancelRegistration = async (req, res) => {
       });
     }
 
-    
+
     if (
       registration.merchandiseSelections &&
       registration.merchandiseSelections.length > 0 &&
@@ -586,7 +586,7 @@ const getEventRegistrations = async (req, res) => {
       });
     }
 
-    
+
     const isOwner = event.organizerId.toString() === req.user._id.toString();
     const isAdmin = req.user.role === 'admin';
     if (!isOwner && !isAdmin) {
