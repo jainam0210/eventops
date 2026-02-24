@@ -1,49 +1,25 @@
 const jwt = require('jsonwebtoken');
 const { findUserAcross, findUserById, getModelForRole, Participant, Organizer, Admin } = require('../utils/userLookup');
 
-/**
- * Generate JWT Token
- * @param {string} id - User ID to encode in the token
- * @returns {string} - Signed JWT token
- */
+// Signs and returns a JWT token valid for 30 days for the given user id and role
 const generateToken = (id, role) => {
   return jwt.sign({ id, role }, process.env.JWT_SECRET || 'your-secret-key-here', {
     expiresIn: '30d',
   });
 };
 
-/**
- * IIIT Email Regex
- * Matches emails ending with @iiit.ac.in (with optional sub-domain)
- * Examples: user@iiit.ac.in, user@students.iiit.ac.in
- */
 const IIIT_EMAIL_REGEX = /@(.+\.)?iiit\.ac\.in$/i;
 
-// =========================================================================
-// register  –  PUBLIC  –  Participants ONLY
-// =========================================================================
-
-/**
- * @desc    Register a new Participant
- * @route   POST /api/auth/register
- * @access  Public
- *
- * STRICT RULES:
- *  1. This endpoint is ONLY for creating Participant accounts.
- *  2. The role is hardcoded to "participant" – no role field accepted.
- *  3. IIIT participants: email MUST match @iiit.ac.in.
- *     External participants: any valid email, but collegeName is required.
- *  4. Admin & Organizer accounts CANNOT be created through this endpoint.
- */
+// Creates a new participant account and returns a JWT token
 const register = async (req, res) => {
   try {
     const { name, firstName, lastName, email, password, contact, contactNumber, participantType, collegeName } = req.body;
 
-    // Support both legacy 'name' field and new firstName/lastName fields
+    
     const resolvedFirstName = firstName || (name ? name.split(' ')[0] : undefined);
     const resolvedLastName = lastName || (name ? name.split(' ').slice(1).join(' ') : '');
 
-    // ── 1. Validate required fields ──────────────────────────────────
+    
     if (!resolvedFirstName || !email || !password) {
       return res.status(400).json({
         success: false,
@@ -51,11 +27,11 @@ const register = async (req, res) => {
       });
     }
 
-    // ── 2. Enforce IIIT email for IIIT participants ─────────────────
+    
     const resolvedParticipantType = participantType || 'IIIT User';
 
     if (resolvedParticipantType === 'IIIT User') {
-      // IIIT Users must use an @iiit.ac.in email
+      
       if (!IIIT_EMAIL_REGEX.test(email)) {
         return res.status(400).json({
           success: false,
@@ -64,7 +40,7 @@ const register = async (req, res) => {
         });
       }
     } else if (resolvedParticipantType === 'External') {
-      // External participants need a valid email (basic check) + college name
+      
       const basicEmailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!basicEmailRegex.test(email)) {
         return res.status(400).json({
@@ -80,7 +56,7 @@ const register = async (req, res) => {
       }
     }
 
-    // ── 3. Check duplicate (search all collections) ────────────────
+    
     const existing = await findUserAcross({ email });
     if (existing) {
       return res.status(400).json({
@@ -89,7 +65,7 @@ const register = async (req, res) => {
       });
     }
 
-    // ── 4. Create participant (collection determines role) ───────────
+    
     const userData = {
       firstName: resolvedFirstName,
       lastName: resolvedLastName,
@@ -102,7 +78,7 @@ const register = async (req, res) => {
 
     const user = await Participant.create(userData);
 
-    // ── 5. Return token + user data ──────────────────────────────────
+    
     const token = generateToken(user._id, 'participant');
 
     res.status(201).json({
@@ -145,25 +121,12 @@ const register = async (req, res) => {
   }
 };
 
-// =========================================================================
-// login  –  PUBLIC  –  ALL roles
-// =========================================================================
-
-/**
- * @desc    Authenticate any existing user (Participant, Organizer, Admin)
- * @route   POST /api/auth/login
- * @access  Public
- *
- * Returns the user's role so the frontend can redirect accordingly:
- *   participant → /events
- *   organizer   → /organizer
- *   admin       → /admin
- */
+// Checks credentials across all user collections and returns a JWT token on success
 const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // ── 1. Validate input ────────────────────────────────────────────
+    
     if (!email || !password) {
       return res.status(400).json({
         success: false,
@@ -171,7 +134,7 @@ const login = async (req, res) => {
       });
     }
 
-    // ── 2. Find user across all collections (include password) ─────
+    
     const result = await findUserAcross({ email }, '+password');
     if (!result) {
       return res.status(401).json({
@@ -182,7 +145,7 @@ const login = async (req, res) => {
     const user = result.user;
     const userRole = result.role;
 
-    // ── 3. Verify password ───────────────────────────────────────────
+    
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
       return res.status(401).json({
@@ -191,7 +154,7 @@ const login = async (req, res) => {
       });
     }
 
-    // ── 3b. Block disabled organizers ──────────────────────────────
+    
     if (userRole === 'organizer') {
       if (user.accountStatus !== 'Active') {
         return res.status(403).json({
@@ -201,10 +164,10 @@ const login = async (req, res) => {
       }
     }
 
-    // ── 4. Generate token (with role for efficient lookup) ─────────
+    
     const token = generateToken(user._id, userRole);
 
-    // ── 5. Return token + user data + role ───────────────────────────
+    
     res.status(200).json({
       success: true,
       message: 'Login successful',
@@ -237,18 +200,10 @@ const login = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getMe  –  PRIVATE  –  any authenticated user
-// =========================================================================
-
-/**
- * @desc    Get current logged-in user's profile
- * @route   GET /api/auth/me
- * @access  Private (requires JWT)
- */
+// Returns the profile of the currently logged-in user
 const getMe = async (req, res) => {
   try {
-    // req.user is already set by protect middleware with the correct model
+    
     const Model = getModelForRole(req.user.role);
     const user = await Model.findById(req.user._id);
     if (!user) {

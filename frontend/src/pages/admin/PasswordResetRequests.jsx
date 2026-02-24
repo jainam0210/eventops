@@ -1,18 +1,11 @@
-/**
- * PasswordResetRequests Page
- *
- * Admin-only page to:
- *   1. View all organizer password reset requests
- *   2. Filter by status (All, Pending, Approved, Rejected)
- *   3. Approve a request → auto-generates new password shown once
- *   4. Reject a request with admin comments
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminAPI } from '../../services/api';
 import '../../styles/PasswordResetRequests.css';
 
+// Admin page listing password reset requests from organizers with approve and reject actions
 const PasswordResetRequests = () => {
   const navigate = useNavigate();
 
@@ -21,16 +14,17 @@ const PasswordResetRequests = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [error, setError] = useState(null);
 
-  /* ── Action modals ──────────────────────────────────────────────── */
-  const [actionTarget, setActionTarget] = useState(null); // request object
-  const [actionType, setActionType] = useState(''); // 'approve' | 'reject'
+  
+  const [actionTarget, setActionTarget] = useState(null); 
+  const [actionType, setActionType] = useState(''); 
   const [adminComments, setAdminComments] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  /* ── Credential modal (after approve) ───────────────────────────── */
-  const [credModal, setCredModal] = useState(null); // { name, email, password }
+  
+  const [credModal, setCredModal] = useState(null); 
 
-  /* ── Fetch requests ─────────────────────────────────────────────── */
+  
+  // Loads password reset requests from the server, filtered by the current status selection
   const fetchRequests = async () => {
     try {
       setLoading(true);
@@ -47,16 +41,18 @@ const PasswordResetRequests = () => {
 
   useEffect(() => {
     fetchRequests();
-  }, [statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [statusFilter]); 
 
-  /* ── Open action modal ──────────────────────────────────────────── */
+  
+  // Stores the selected request and action type to show the confirmation form
   const openAction = (req, type) => {
     setActionTarget(req);
     setActionType(type);
     setAdminComments('');
   };
 
-  /* ── Process (approve / reject) ─────────────────────────────────── */
+  
+  // Submits an approve or reject decision for the selected request and refreshes the list
   const handleProcess = async () => {
     if (!actionTarget) return;
     setActionLoading(true);
@@ -85,24 +81,28 @@ const PasswordResetRequests = () => {
     }
   };
 
-  /* ── Copy helper ────────────────────────────────────────────────── */
+  
+  // Copies a text value to the clipboard
   const copyToClipboard = (text) => {
     navigator.clipboard.writeText(text);
   };
 
-  /* ── Format date ────────────────────────────────────────────────── */
+  
+  // Formats a date string to a short month-day-year label
   const fmtDate = (d) =>
     new Date(d).toLocaleDateString('en-US', {
       month: 'short', day: 'numeric', year: 'numeric',
     });
 
+  // Formats a date string to a full date and time label
   const fmtDateTime = (d) =>
     new Date(d).toLocaleString('en-US', {
       month: 'short', day: 'numeric', year: 'numeric',
       hour: '2-digit', minute: '2-digit',
     });
 
-  /* ── Status badge class ─────────────────────────────────────────── */
+  
+  // Returns the CSS class name matching the request status badge
   const statusClass = (status) => {
     switch (status) {
       case 'Pending':  return 'pwd-reset__badge--pending';
@@ -112,11 +112,11 @@ const PasswordResetRequests = () => {
     }
   };
 
-  /* ── Render ─────────────────────────────────────────────────────── */
+  
   return (
     <div className="pwd-reset">
       <div className="pwd-reset__content">
-        {/* ── Header ──────────────────────────────────────────────── */}
+        {}
         <div className="pwd-reset__header">
           <button
             className="pwd-reset__back"
@@ -131,7 +131,7 @@ const PasswordResetRequests = () => {
           </p>
         </div>
 
-        {/* ── Error ───────────────────────────────────────────────── */}
+        {}
         {error && (
           <div className="alert alert--error" style={{ marginBottom: 20 }}>
             {error}
@@ -145,7 +145,7 @@ const PasswordResetRequests = () => {
           </div>
         )}
 
-        {/* ── Filter tabs ─────────────────────────────────────────── */}
+        {}
         <div className="pwd-reset__filters">
           {['', 'Pending', 'Approved', 'Rejected'].map((s) => (
             <button
@@ -159,7 +159,7 @@ const PasswordResetRequests = () => {
           ))}
         </div>
 
-        {/* ── Requests list ───────────────────────────────────────── */}
+        {}
         <div className="pwd-reset__card">
           {loading ? (
             <div className="pwd-reset__empty">
@@ -240,7 +240,7 @@ const PasswordResetRequests = () => {
         </div>
       </div>
 
-      {/* ── Action Confirmation Modal ─────────────────────────────── */}
+      {}
       {actionTarget && (
         <div className="modal-overlay" onClick={() => { setActionTarget(null); setActionType(''); }}>
           <div
@@ -293,7 +293,7 @@ const PasswordResetRequests = () => {
         </div>
       )}
 
-      {/* ── Credential Display Modal (after approve) ──────────────── */}
+      {}
       {credModal && (
         <div className="modal-overlay" onClick={() => setCredModal(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>

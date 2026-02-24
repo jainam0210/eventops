@@ -1,11 +1,4 @@
-/**
- * OrganizersList Page (Section 9.8 — Clubs List)
- *
- * Displays all organizer (club) accounts with:
- *   - Avatar, Name, Category, Email
- *   - "Follow" / "Unfollow" toggle
- *   - Click to view organizer's events (OrganizerDetail)
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { usersAPI } from '../services/api';
 import '../styles/OrganizersList.css';
 
+// Browsable list of all organizer clubs and groups with follow toggle per entry
 const OrganizersList = () => {
   const { user, updateUser } = useAuth();
   const navigate = useNavigate();
@@ -26,8 +20,9 @@ const OrganizersList = () => {
   );
   const [saving, setSaving] = useState(false);
 
-  /* ── Fetch organizers ──────────────────────────────────────────── */
+  
   useEffect(() => {
+    // Loads all organizers from the server on mount
     const fetchOrganizers = async () => {
       try {
         const res = await usersAPI.getOrganizers();
@@ -41,7 +36,8 @@ const OrganizersList = () => {
     fetchOrganizers();
   }, []);
 
-  /* ── Toggle follow and save ────────────────────────────────────── */
+  
+  // Toggles the current user's follow status for the given organizer and saves it
   const handleToggleFollow = async (orgId) => {
     const newFollowed = followedIds.includes(orgId)
       ? followedIds.filter((id) => id !== orgId)
@@ -55,7 +51,7 @@ const OrganizersList = () => {
         updateUser(res.data.data);
       }
     } catch (err) {
-      // Revert on error
+      
       setFollowedIds(followedIds);
       console.error('Failed to update follow:', err);
     } finally {
@@ -63,7 +59,7 @@ const OrganizersList = () => {
     }
   };
 
-  /* ── Render ────────────────────────────────────────────────────── */
+  
   return (
     <div className="clubs">
       <div className="clubs__container">

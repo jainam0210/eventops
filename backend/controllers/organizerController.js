@@ -7,19 +7,7 @@ const { Parser } = require('json2csv');
 const { generateTicketQR } = require('../utils/qrService');
 const { sendTicketEmail } = require('../utils/emailService');
 
-// =========================================================================
-// getMyEvents  –  GET /api/organizer/events
-// =========================================================================
-
-/**
- * @desc    Get all events created by the logged-in organizer (for Carousel / Dashboard)
- * @route   GET /api/organizer/events
- * @access  Private – Organizer
- *
- * Supports optional query params:
- *   ?status=Published   – filter by status
- *   ?sort=startDate     – sort field (default: createdAt desc)
- */
+// Returns all events created by the logged-in organizer
 const getMyEvents = async (req, res) => {
   try {
     const { status, sort } = req.query;
@@ -50,30 +38,12 @@ const getMyEvents = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getGlobalAnalytics  –  GET /api/organizer/analytics
-// =========================================================================
-
-/**
- * @desc    Global analytics across ALL organizer's events
- * @route   GET /api/organizer/analytics
- * @access  Private – Organizer
- *
- * Uses MongoDB Aggregation ($match, $group) to compute:
- *   - totalEvents, eventsByStatus
- *   - totalRegistrations, totalRevenue
- *   - attendance stats (for Completed events)
- *
- * Pipeline:
- *   1. $match all events belonging to this organizer
- *   2. $lookup registrations for each event
- *   3. $group to compute aggregated totals
- */
+// Returns aggregate stats across all events for the logged-in organizer's dashboard
 const getGlobalAnalytics = async (req, res) => {
   try {
     const organizerId = new mongoose.Types.ObjectId(req.user._id);
 
-    // ── Pipeline 1: Event-level stats ───────────────────────────────
+    
     const eventStats = await Event.aggregate([
       { $match: { organizerId } },
       {
@@ -85,7 +55,7 @@ const getGlobalAnalytics = async (req, res) => {
       },
     ]);
 
-    // ── Pipeline 2: Events grouped by status ────────────────────────
+    
     const statusBreakdown = await Event.aggregate([
       { $match: { organizerId } },
       {
@@ -96,8 +66,8 @@ const getGlobalAnalytics = async (req, res) => {
       },
     ]);
 
-    // ── Pipeline 3: Revenue & sales from COMPLETED events only ─────
-    // Assignment requirement: analytics must filter for completed events
+    
+    
     const revenueAndAttendance = await Registration.aggregate([
       {
         $lookup: {
@@ -141,7 +111,7 @@ const getGlobalAnalytics = async (req, res) => {
       },
     ]);
 
-    // ── Pipeline 4: Completed-event attendance breakdown ────────────
+    
     const attendanceStats = await Registration.aggregate([
       {
         $lookup: {
@@ -175,7 +145,7 @@ const getGlobalAnalytics = async (req, res) => {
       },
     ]);
 
-    // ── Format response ─────────────────────────────────────────────
+    
     const evtStats = eventStats[0] || { totalEvents: 0, totalRegistrations: 0 };
     const revStats = revenueAndAttendance[0] || {
       totalRevenue: 0,
@@ -188,7 +158,7 @@ const getGlobalAnalytics = async (req, res) => {
       registeredCount: 0,
     };
 
-    // Convert statusBreakdown array to object
+    
     const eventsByStatus = {};
     for (const s of statusBreakdown) {
       eventsByStatus[s._id || 'Unknown'] = s.count;
@@ -223,21 +193,7 @@ const getGlobalAnalytics = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getEventAnalytics  –  GET /api/organizer/events/:eventId/analytics
-// =========================================================================
-
-/**
- * @desc    Analytics for a single event
- * @route   GET /api/organizer/events/:eventId/analytics
- * @access  Private – Organizer (event owner)
- *
- * Returns:
- *   - Registrations / Sales count
- *   - Attendance count (Completed registrations)
- *   - Team completion stats (for team events)
- *   - Revenue
- */
+// Returns registration counts, revenue, and attendee breakdown for a single event
 const getEventAnalytics = async (req, res) => {
   try {
     const event = await Event.findById(req.params.eventId);
@@ -249,7 +205,7 @@ const getEventAnalytics = async (req, res) => {
       });
     }
 
-    // Verify ownership
+    
     if (event.organizerId.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
@@ -259,7 +215,7 @@ const getEventAnalytics = async (req, res) => {
 
     const eventId = new mongoose.Types.ObjectId(req.params.eventId);
 
-    // Aggregate registration stats for this event
+    
     const stats = await Registration.aggregate([
       { $match: { eventId } },
       {
@@ -278,7 +234,7 @@ const getEventAnalytics = async (req, res) => {
           totalRevenue: {
             $sum: { $cond: [{ $ne: ['$status', 'Cancelled'] }, '$totalAmount', 0] },
           },
-          // Team stats
+          
           teamRegistrations: {
             $sum: {
               $cond: [
@@ -362,7 +318,7 @@ const getEventAnalytics = async (req, res) => {
       },
     };
 
-    // Add team stats if team event
+    
     if (event.isTeamEvent) {
       result.teams = {
         totalTeams: s.teamRegistrations,
@@ -399,21 +355,7 @@ const getEventAnalytics = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getParticipants  –  GET /api/organizer/events/:eventId/participants
-// =========================================================================
-
-/**
- * @desc    List participants for an event with search & filter
- * @route   GET /api/organizer/events/:eventId/participants
- * @access  Private – Organizer (event owner)
- *
- * Query params:
- *   ?search=john          – search by participant name or email (regex)
- *   ?status=Registered    – filter by registration status
- *   ?attendance=attended  – filter: "attended" (Completed) | "not-attended" (Registered)
- *   ?page=1&limit=20      – pagination
- */
+// Returns the registrant list for a given event with optional filters
 const getParticipants = async (req, res) => {
   try {
     const event = await Event.findById(req.params.eventId);
@@ -425,7 +367,7 @@ const getParticipants = async (req, res) => {
       });
     }
 
-    // Verify ownership
+    
     if (event.organizerId.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
@@ -441,7 +383,7 @@ const getParticipants = async (req, res) => {
       limit = 20,
     } = req.query;
 
-    // Build registration filter
+    
     const regFilter = { eventId: event._id };
 
     if (status) {
@@ -454,7 +396,7 @@ const getParticipants = async (req, res) => {
       regFilter.status = 'Registered';
     }
 
-    // If search is provided, we need to find matching user IDs first
+    
     let matchingUserIds = null;
     if (search) {
       const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -509,20 +451,7 @@ const getParticipants = async (req, res) => {
   }
 };
 
-// =========================================================================
-// exportParticipantsCSV  –  GET /api/organizer/events/:eventId/export
-// =========================================================================
-
-/**
- * @desc    Export participants list as CSV download
- * @route   GET /api/organizer/events/:eventId/export
- * @access  Private – Organizer (event owner)
- *
- * Columns: Name, Email, Registration Date, Payment (totalAmount),
- *          Team Name, Attendance (status)
- *
- * Uses json2csv Parser to build the CSV and pipes it as a file download.
- */
+// Streams a CSV file of all participants for a given event to the browser
 const exportParticipantsCSV = async (req, res) => {
   try {
     const event = await Event.findById(req.params.eventId);
@@ -534,7 +463,7 @@ const exportParticipantsCSV = async (req, res) => {
       });
     }
 
-    // Verify ownership
+    
     if (event.organizerId.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
@@ -542,7 +471,7 @@ const exportParticipantsCSV = async (req, res) => {
       });
     }
 
-    // Fetch all non-cancelled registrations with user data
+    
     const registrations = await Registration.find({
       eventId: event._id,
       status: { $ne: 'Cancelled' },
@@ -550,7 +479,7 @@ const exportParticipantsCSV = async (req, res) => {
       .populate('userId', 'firstName lastName email contactNumber participantType collegeName')
       .sort({ createdAt: 1 });
 
-    // Map to flat rows for CSV
+    
     const rows = registrations.map((reg) => {
       const user = reg.userId || {};
       return {
@@ -574,7 +503,7 @@ const exportParticipantsCSV = async (req, res) => {
       };
     });
 
-    // Build CSV
+    
     const fields = [
       'Name',
       'Email',
@@ -592,11 +521,11 @@ const exportParticipantsCSV = async (req, res) => {
     const parser = new Parser({ fields });
     const csv = parser.parse(rows);
 
-    // Sanitize event name for filename
+    
     const safeEventName = event.name.replace(/[^a-zA-Z0-9_-]/g, '_');
     const filename = `${safeEventName}_participants_${Date.now()}.csv`;
 
-    // Send as downloadable file
+    
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.status(200).send(csv);
@@ -618,15 +547,7 @@ const exportParticipantsCSV = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getProfile  –  GET /api/organizer/profile
-// =========================================================================
-
-/**
- * @desc    Get the logged-in organizer's profile
- * @route   GET /api/organizer/profile
- * @access  Private – Organizer
- */
+// Returns the profile of the logged-in organizer
 const getProfile = async (req, res) => {
   try {
     const user = await Organizer.findById(req.user._id).select('-password');
@@ -652,37 +573,21 @@ const getProfile = async (req, res) => {
   }
 };
 
-// =========================================================================
-// updateProfile  –  PUT /api/organizer/profile
-// =========================================================================
-
-/**
- * @desc    Update the logged-in organizer's profile
- * @route   PUT /api/organizer/profile
- * @access  Private – Organizer
- *
- * Allowed edits:
- *   firstName (name), category, description,
- *   contactEmail, contactNumber, discordWebhookUrl
- *
- * Strict block:
- *   The login `email` field is ALWAYS ignored / rejected if present.
- *   `role`, `password` are also stripped for safety.
- */
+// Updates the organizer's profile fields including Discord webhook
 const updateProfile = async (req, res) => {
   try {
     const updates = { ...req.body };
 
-    // ── Strictly block immutable fields ─────────────────────────────
+    
     const blockedFields = ['email', 'role', 'password'];
     const attemptedBlocked = blockedFields.filter((f) => updates[f] !== undefined);
 
     if (attemptedBlocked.length > 0) {
-      // Remove them from the payload and warn
+      
       for (const f of blockedFields) delete updates[f];
     }
 
-    // ── Whitelist only allowed fields ───────────────────────────────
+    
     const allowedFields = [
       'firstName',
       'category',
@@ -705,7 +610,7 @@ const updateProfile = async (req, res) => {
       });
     }
 
-    // ── Validate Discord Webhook URL format if provided ─────────────
+    
     if (sanitized.discordWebhookUrl && sanitized.discordWebhookUrl.trim()) {
       const webhookRegex = /^https:\/\/discord\.com\/api\/webhooks\/\d+\/.+$/;
       if (!webhookRegex.test(sanitized.discordWebhookUrl.trim())) {
@@ -752,18 +657,7 @@ const updateProfile = async (req, res) => {
   }
 };
 
-// =========================================================================
-// reviewPayments  –  GET /api/organizer/events/:eventId/payments
-// =========================================================================
-
-/**
- * @desc    Get pending payment registrations for an event (merchandise + paid normal)
- * @route   GET /api/organizer/events/:eventId/payments
- * @access  Private – Organizer (event owner)
- *
- * If query param ?all=true, returns ALL registrations (all payment statuses).
- * Otherwise, returns only paymentStatus === 'Pending'.
- */
+// Returns all pending payment or merchandise orders for an event awaiting organizer review
 const reviewPayments = async (req, res) => {
   try {
     const event = await Event.findById(req.params.eventId);
@@ -775,7 +669,7 @@ const reviewPayments = async (req, res) => {
       });
     }
 
-    // Verify ownership
+    
     if (event.organizerId.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
@@ -783,7 +677,7 @@ const reviewPayments = async (req, res) => {
       });
     }
 
-    // Allow for merchandise events AND paid normal events
+    
     const isPaidNormal = event.type === 'normal' && (event.price || 0) > 0;
     if (event.type !== 'merchandise' && !isPaidNormal) {
       return res.status(400).json({
@@ -797,7 +691,7 @@ const reviewPayments = async (req, res) => {
       status: { $ne: 'Cancelled' },
     };
 
-    // If ?all=true, return all registrations; otherwise only Pending
+    
     if (req.query.all !== 'true') {
       filter.paymentStatus = 'Pending';
     }
@@ -829,27 +723,13 @@ const reviewPayments = async (req, res) => {
   }
 };
 
-// =========================================================================
-// approveRejectPayment  –  PUT /api/organizer/events/:eventId/payments/:registrationId
-// =========================================================================
-
-/**
- * @desc    Approve or reject a merchandise payment
- * @route   PUT /api/organizer/events/:eventId/payments/:registrationId
- * @access  Private – Organizer (event owner)
- *
- * @body    { status: 'Approved' | 'Rejected' }
- *
- * If rejected, the merchandise stock is restored atomically using
- * $inc on each item in the merchandiseConfig.items array, so the
- * items become available for other buyers.
- */
+// Approves or rejects a payment submission and sends the ticket email on approval
 const approveRejectPayment = async (req, res) => {
   try {
     const { eventId, registrationId } = req.params;
     const { status } = req.body;
 
-    // ── 1. Validate status value ─────────────────────────────────────
+    
     if (!status || !['Approved', 'Rejected'].includes(status)) {
       return res.status(400).json({
         success: false,
@@ -857,7 +737,7 @@ const approveRejectPayment = async (req, res) => {
       });
     }
 
-    // ── 2. Fetch event & verify ownership ────────────────────────────
+    
     const event = await Event.findById(eventId);
     if (!event) {
       return res.status(404).json({
@@ -881,7 +761,7 @@ const approveRejectPayment = async (req, res) => {
       });
     }
 
-    // ── 3. Fetch registration ────────────────────────────────────────
+    
     const registration = await Registration.findById(registrationId);
     if (!registration) {
       return res.status(404).json({
@@ -904,9 +784,9 @@ const approveRejectPayment = async (req, res) => {
       });
     }
 
-    // ── 4. If Approved → process approval ───────────────────────────
+    
     if (status === 'Approved') {
-      // Merchandise-specific: atomically decrement stock for each selected item
+      
       if (
         event.type === 'merchandise' &&
         registration.merchandiseSelections &&
@@ -938,12 +818,12 @@ const approveRejectPayment = async (req, res) => {
         }
       }
 
-      // Increment event registrationCount
+      
       await Event.findByIdAndUpdate(eventId, {
         $inc: { registrationCount: 1 },
       });
 
-      // Generate QR code now that payment is approved
+      
       const qrDataUrl = await generateTicketQR({
         ticketId: registration.ticketId,
         userId: registration.userId.toString(),
@@ -951,7 +831,7 @@ const approveRejectPayment = async (req, res) => {
       });
       registration.qrCode = qrDataUrl;
 
-      // Send confirmation email
+      
       const buyer = await Participant.findById(registration.userId).select(
         'firstName lastName email'
       );
@@ -980,9 +860,9 @@ const approveRejectPayment = async (req, res) => {
       }
     }
 
-    // ── 4b. If Rejected → no stock to restore (wasn't decremented) ──
+    
 
-    // ── 5. Update payment status ─────────────────────────────────────
+    
     registration.paymentStatus = status;
     await registration.save();
 
@@ -1014,17 +894,7 @@ const approveRejectPayment = async (req, res) => {
   }
 };
 
-// =========================================================================
-// requestPasswordReset  –  POST /api/organizer/password-reset-request
-// =========================================================================
-
-/**
- * @desc    Submit a password reset request to the admin
- * @route   POST /api/organizer/password-reset-request
- * @access  Private – Organizer
- *
- * @body    { reason: String }
- */
+// Submits a password reset request to the admin queue
 const requestPasswordReset = async (req, res) => {
   try {
     const organizerId = req.user._id;
@@ -1037,7 +907,7 @@ const requestPasswordReset = async (req, res) => {
       });
     }
 
-    // Check for existing pending request
+    
     const existingPending = await PasswordResetRequest.findOne({
       organizerId,
       status: 'Pending',
@@ -1074,15 +944,7 @@ const requestPasswordReset = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getMyResetRequests  –  GET /api/organizer/password-reset-requests
-// =========================================================================
-
-/**
- * @desc    Get the logged-in organizer's password reset request history
- * @route   GET /api/organizer/password-reset-requests
- * @access  Private – Organizer
- */
+// Returns all password reset requests submitted by the logged-in organizer
 const getMyResetRequests = async (req, res) => {
   try {
     const requests = await PasswordResetRequest.find({

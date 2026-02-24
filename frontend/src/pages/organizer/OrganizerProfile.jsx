@@ -1,12 +1,4 @@
-/**
- * OrganizerProfile Page (Section 10.5)
- *
- * Organizer profile management form:
- *   - Read-only login email (greyed-out)
- *   - Editable: Name, Category, Description, Contact Email, Contact Number
- *   - Discord Webhook URL input with helper text
- *   - Submit → PUT /api/organizer/profile
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -15,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import '../../styles/OrganizerProfile.css';
 
+// Organizer profile settings page with bio fields, contact info, Discord webhook, and password reset
 const OrganizerProfile = () => {
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
@@ -23,7 +16,7 @@ const OrganizerProfile = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  /* ── Password reset request ─────────────────────────────────────── */
+  
   const [resetReason, setResetReason] = useState('');
   const [resetRequests, setResetRequests] = useState([]);
   const [resetLoading, setResetLoading] = useState(false);
@@ -40,8 +33,9 @@ const OrganizerProfile = () => {
   });
   const [errors, setErrors] = useState({});
 
-  /* ── Load profile on mount ─────────────────────────────────────── */
+  
   useEffect(() => {
+    // Fetches the organizer's current profile data and populates the form
     const fetchProfile = async () => {
       try {
         const res = await organizerAPI.getProfile();
@@ -67,17 +61,18 @@ const OrganizerProfile = () => {
       }
     };
     fetchProfile();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); 
 
-  /* ── Fetch password reset request history ──────────────────────── */
+  
   useEffect(() => {
+    // Loads the organizer's previous password reset requests to show their history
     const fetchResetRequests = async () => {
       setResetLoading(true);
       try {
         const res = await organizerAPI.getMyResetRequests();
         if (res.data.success) setResetRequests(res.data.data);
       } catch (err) {
-        // Non-critical — silently fail
+        
         console.error('Failed to load reset requests:', err);
       } finally {
         setResetLoading(false);
@@ -86,7 +81,8 @@ const OrganizerProfile = () => {
     fetchResetRequests();
   }, []);
 
-  /* ── Submit password reset request ──────────────────────────────── */
+  
+  // Submits a password reset request to the admin queue with the provided reason
   const handleResetRequest = async (e) => {
     e.preventDefault();
     if (!resetReason.trim()) {
@@ -100,7 +96,7 @@ const OrganizerProfile = () => {
       if (res.data.success) {
         setResetAlert({ type: 'success', message: res.data.message || 'Request submitted! The admin will review it.' });
         setResetReason('');
-        // Refresh list
+        
         const listRes = await organizerAPI.getMyResetRequests();
         if (listRes.data.success) setResetRequests(listRes.data.data);
       }
@@ -116,13 +112,15 @@ const OrganizerProfile = () => {
 
   const hasPendingReset = resetRequests.some((r) => r.status === 'Pending');
 
-  /* ── Handlers ──────────────────────────────────────────────────── */
+  
+  // Updates a single field in the profile form and clears its validation error
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
   };
 
+  // Validates the profile form fields and returns true if all pass
   const validate = () => {
     const errs = {};
     if (!formData.firstName.trim()) errs.firstName = 'Name is required';
@@ -150,6 +148,7 @@ const OrganizerProfile = () => {
     return Object.keys(errs).length === 0;
   };
 
+  // Saves the updated profile fields to the server and refreshes the stored user context
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
@@ -169,7 +168,7 @@ const OrganizerProfile = () => {
 
       if (res.data.success) {
         addToast('Profile updated successfully!', 'success');
-        // Update auth context so Navbar etc. reflect new name
+        
         if (updateUser && res.data.data) {
           updateUser(res.data.data);
         }
@@ -184,7 +183,7 @@ const OrganizerProfile = () => {
     }
   };
 
-  /* ── Loading state ─────────────────────────────────────────────── */
+  
   if (loading) {
     return (
       <div className="org-profile__loading">
@@ -193,7 +192,7 @@ const OrganizerProfile = () => {
     );
   }
 
-  /* ── Render ────────────────────────────────────────────────────── */
+  
   return (
     <div className="org-profile">
       <div className="org-profile__container">

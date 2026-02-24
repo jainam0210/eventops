@@ -1,25 +1,11 @@
-/**
- * Organizer Event Detail Page
- *
- * Allows an organizer to view full details of one of their events,
- * including the list of registered participants and event stats.
- *
- * Features:
- *   - Full event info display
- *   - Registrations list with participant info
- *   - Stats: total registrations, capacity usage
- *   - Delete event button
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { eventsAPI, registrationsAPI } from '../../services/api';
 import '../../styles/OrganizerEventDetail.css';
 
-/* ================================================================
-   HELPERS
-   ================================================================ */
-
+// Formats a date string to a long weekday, month, day, year format
 const formatDate = (dateStr) => {
   if (!dateStr) return 'TBD';
   return new Date(dateStr).toLocaleDateString('en-US', {
@@ -30,6 +16,7 @@ const formatDate = (dateStr) => {
   });
 };
 
+// Formats a date string to a 12-hour time string
 const formatTime = (dateStr) => {
   if (!dateStr) return '';
   return new Date(dateStr).toLocaleTimeString('en-US', {
@@ -38,10 +25,7 @@ const formatTime = (dateStr) => {
   });
 };
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Organizer view of a single event showing details, registrations, and delete option
 const OrganizerEventDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -54,8 +38,9 @@ const OrganizerEventDetail = () => {
   const [deleting, setDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  /* ── Fetch event & registrations ───────────────────────────────── */
+  
   useEffect(() => {
+    // Loads the event and its registrations in sequence
     const fetchData = async () => {
       try {
         const eventRes = await eventsAPI.getById(id);
@@ -74,7 +59,7 @@ const OrganizerEventDetail = () => {
           setRegistrations(regRes.data.data);
         }
       } catch (err) {
-        // Non-fatal — might fail if no registrations
+        
         console.error('Failed to load registrations:', err);
       } finally {
         setRegLoading(false);
@@ -83,7 +68,8 @@ const OrganizerEventDetail = () => {
     fetchData();
   }, [id]);
 
-  /* ── Delete handler ────────────────────────────────────────────── */
+  
+  // Deletes the event and redirects back to the organizer dashboard
   const handleDelete = async () => {
     setDeleting(true);
     try {
@@ -96,7 +82,7 @@ const OrganizerEventDetail = () => {
     }
   };
 
-  /* ── Loading / Error ───────────────────────────────────────────── */
+  
   if (loading) {
     return (
       <div className="org-event-detail__loading">
@@ -122,7 +108,7 @@ const OrganizerEventDetail = () => {
   return (
     <div className="org-event-detail">
       <div className="org-event-detail__container">
-        {/* Back button */}
+        {}
         <button
           className="org-event-detail__back"
           onClick={() => navigate('/organizer')}
@@ -131,7 +117,7 @@ const OrganizerEventDetail = () => {
           ← Back to Dashboard
         </button>
 
-        {/* ── Event Info Card ────────────────────────────────────── */}
+        {}
         <div className="org-event-detail__card">
           <div className="org-event-detail__header">
             <span className={`event-card__type event-card__type--${event.type}`}>
@@ -153,7 +139,7 @@ const OrganizerEventDetail = () => {
             ))}
           </div>
 
-          {/* Meta Grid */}
+          {}
           <div className="org-event-detail__meta-grid">
             {event.startDate && (
               <div className="org-event-detail__meta-item">
@@ -185,7 +171,7 @@ const OrganizerEventDetail = () => {
             </div>
           </div>
 
-          {/* Team event info */}
+          {}
           {event.isTeamEvent && (
             <div className="org-event-detail__team-info">
               <span className="org-event-detail__meta-label"> Team Event</span>
@@ -193,7 +179,7 @@ const OrganizerEventDetail = () => {
             </div>
           )}
 
-          {/* Tags */}
+          {}
           {event.tags?.length > 0 && (
             <div className="org-event-detail__tags">
               {event.tags.map((tag, i) => (
@@ -202,7 +188,7 @@ const OrganizerEventDetail = () => {
             </div>
           )}
 
-          {/* Form Schema summary */}
+          {}
           {event.type === 'normal' && event.formSchema?.length > 0 && (
             <div className="org-event-detail__section">
               <h3 className="org-event-detail__section-title"> Registration Form Fields</h3>
@@ -218,7 +204,7 @@ const OrganizerEventDetail = () => {
             </div>
           )}
 
-          {/* Merchandise summary */}
+          {}
           {event.type === 'merchandise' && event.merchandiseConfig?.items?.length > 0 && (
             <div className="org-event-detail__section">
               <h3 className="org-event-detail__section-title"> Merchandise Items</h3>
@@ -234,7 +220,7 @@ const OrganizerEventDetail = () => {
             </div>
           )}
 
-          {/* Delete button */}
+          {}
           <div className="org-event-detail__actions">
             {!showDeleteConfirm ? (
               <button
@@ -269,7 +255,7 @@ const OrganizerEventDetail = () => {
           </div>
         </div>
 
-        {/* ── Registrations List ─────────────────────────────────── */}
+        {}
         <div className="org-event-detail__card">
           <h2 className="org-event-detail__section-title">
              Registrations ({activeRegs.length})

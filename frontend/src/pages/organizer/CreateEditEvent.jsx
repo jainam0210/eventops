@@ -1,25 +1,9 @@
-/**
- * CreateEditEvent Page (Section 10.4)
- *
- * Dual-purpose form:
- *   - CREATE mode  (no id param) → empty form, submits via eventsAPI.create
- *   - EDIT mode    (id param)    → loads event, submits via eventsAPI.update
- *
- * Features:
- *   - Form Builder with Add Field, Move Up / Move Down, Required toggle, checkbox fieldType
- *   - Status-based field disabling (Published: name/type/formBuilder locked)
- *   - formLocked banner when forms are locked after first registration
- *   - name/order fields in formSchema
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { eventsAPI } from '../../services/api';
 import '../../styles/CreateEditEvent.css';
-
-/* ================================================================
-   STATUS EDITING RULES  (mirrors backend state-machine)
-   ================================================================ */
 
 const EDITABLE_WHEN_PUBLISHED = new Set([
   'description',
@@ -27,20 +11,17 @@ const EDITABLE_WHEN_PUBLISHED = new Set([
   'registrationLimit',
 ]);
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Form page for creating a new event or editing an existing one with all field types
 const CreateEditEvent = () => {
-  const { id } = useParams();             // present ⇒ edit mode
+  const { id } = useParams();             
   const isEdit = Boolean(id);
   const navigate = useNavigate();
 
-  /* ── Event meta (edit mode) ────────────────────────────────────── */
+  
   const [eventStatus, setEventStatus] = useState('Draft');
   const [formLocked, setFormLocked] = useState(false);
 
-  /* ── Common form state ─────────────────────────────────────────── */
+  
   const [eventType, setEventType] = useState('normal');
   const [formData, setFormData] = useState({
     name: '',
@@ -50,7 +31,7 @@ const CreateEditEvent = () => {
     price: '',
   });
 
-  /* ── Date-Time state ───────────────────────────────────────────── */
+  
   const [dateTime, setDateTime] = useState({
     startDate: '',
     startTime: '',
@@ -65,30 +46,29 @@ const CreateEditEvent = () => {
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState('');
 
-  /* ── Form Builder state (normal events) ────────────────────────── */
+  
   const [formFields, setFormFields] = useState([]);
 
-  /* ── Merchandise state ─────────────────────────────────────────── */
+  
   const [merchItems, setMerchItems] = useState([
     { name: '', variants: '', price: '', stock: '' },
   ]);
   const [purchaseLimit, setPurchaseLimit] = useState('');
 
-  /* ── Team event state ──────────────────────────────────────────── */
+  
   const [isTeamEvent, setIsTeamEvent] = useState(false);
   const [minTeamSize, setMinTeamSize] = useState('');
   const [maxTeamSize, setMaxTeamSize] = useState('');
 
-  /* ── UI state ──────────────────────────────────────────────────── */
+  
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(isEdit);
   const [alert, setAlert] = useState(null);
 
-  /* ================================================================
-     POPULATE FORM (Edit mode)
-     ================================================================ */
+  
 
+  // Converts an ISO date string into separate date, time, and period values for form fields
   const isoToLocal = (iso) => {
     if (!iso) return { date: '', time: '', period: 'AM' };
     const d = new Date(iso);
@@ -109,6 +89,7 @@ const CreateEditEvent = () => {
 
   useEffect(() => {
     if (!isEdit) return;
+    // Loads the existing event data and fills in all form fields when in edit mode
     const loadEvent = async () => {
       try {
         const res = await eventsAPI.getById(id);
@@ -188,37 +169,33 @@ const CreateEditEvent = () => {
     loadEvent();
   }, [id, isEdit]);
 
-  /* ================================================================
-     DISABLED LOGIC (status-based)
-     ================================================================ */
+  
 
-  /**
-   * Returns true when a field should be disabled.
-   * Draft → nothing locked. Published → name/type/formBuilder locked.
-   * Ongoing/Completed/Closed → everything locked.
-   */
+  
+
+  // Returns true if a given field should be read-only based on event status
   const isFieldDisabled = (fieldName) => {
-    if (!isEdit) return false;                                // create mode = free
+    if (!isEdit) return false;                                
     if (loading) return true;
     if (['Ongoing', 'Completed', 'Closed'].includes(eventStatus)) return true;
     if (eventStatus === 'Published') {
       return !EDITABLE_WHEN_PUBLISHED.has(fieldName);
     }
-    return false;                                             // Draft
+    return false;                                             
   };
 
+  // Returns true if the custom form builder should be locked from editing
   const isFormBuilderDisabled = () => {
     if (!isEdit) return false;
     if (formLocked) return true;
     if (['Ongoing', 'Completed', 'Closed'].includes(eventStatus)) return true;
-    // Published events: form builder is editable until first registration (formLocked)
+    
     return false;
   };
 
-  /* ================================================================
-     HANDLERS
-     ================================================================ */
+  
 
+  // Updates a single text field in the form state and clears its error
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -226,8 +203,9 @@ const CreateEditEvent = () => {
     setAlert(null);
   };
 
-  /* ── Date / Time helpers ─────────────────────────────────────── */
+  
 
+  // Combines separate date, time, and AM/PM values into a single ISO string
   const parseDateTimeToISO = (dateStr, timeStr, period) => {
     if (!dateStr) return '';
     const parts = dateStr.split('-');
@@ -236,7 +214,7 @@ const CreateEditEvent = () => {
     if (!dd || !mm || !yyyy) return '';
     let hh, min;
     if (!timeStr) {
-      // No time provided — default to end of day (23:59)
+      
       hh = 23;
       min = 59;
     } else {
@@ -249,6 +227,7 @@ const CreateEditEvent = () => {
     return isNaN(d.getTime()) ? '' : d.toISOString();
   };
 
+  // Updates the date/time state when any date-time input changes and clears its error
   const handleDateTimeChange = (e) => {
     const { name, value } = e.target;
     setDateTime((prev) => ({ ...prev, [name]: value }));
@@ -258,6 +237,7 @@ const CreateEditEvent = () => {
     setAlert(null);
   };
 
+  // Adds a new tag to the list when the user presses Enter or comma
   const handleAddTag = (e) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
@@ -267,10 +247,12 @@ const CreateEditEvent = () => {
     }
   };
 
+  // Removes a tag from the list by its index
   const removeTag = (idx) => setTags((prev) => prev.filter((_, i) => i !== idx));
 
-  /* ── Form Builder handlers ─────────────────────────────────────── */
+  
 
+  // Appends a blank custom form field to the form builder list
   const addFormField = () => {
     const nextOrder = formFields.length > 0
       ? Math.max(...formFields.map((f) => f.order || 0)) + 1
@@ -281,11 +263,12 @@ const CreateEditEvent = () => {
     ]);
   };
 
+  // Updates a specific property of a form field at the given index
   const updateFormField = (idx, key, value) => {
     setFormFields((prev) => {
       const copy = [...prev];
       copy[idx] = { ...copy[idx], [key]: value };
-      // Auto-populate name from label if name is empty
+      
       if (key === 'label' && !copy[idx].name) {
         copy[idx].name = value.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
       }
@@ -293,27 +276,31 @@ const CreateEditEvent = () => {
     });
   };
 
+  // Removes a custom form field at the given index
   const removeFormField = (idx) => {
     setFormFields((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  // Swaps a form field with its neighbor to reorder the list
   const moveField = (idx, direction) => {
     setFormFields((prev) => {
       const copy = [...prev];
       const target = direction === 'up' ? idx - 1 : idx + 1;
       if (target < 0 || target >= copy.length) return prev;
       [copy[idx], copy[target]] = [copy[target], copy[idx]];
-      // Reassign order numbers
+      
       return copy.map((f, i) => ({ ...f, order: i + 1 }));
     });
   };
 
-  /* ── Merchandise handlers ──────────────────────────────────────── */
+  
 
+  // Adds a blank merchandise item row to the merch config list
   const addMerchItem = () => {
     setMerchItems((prev) => [...prev, { name: '', variants: '', price: '', stock: '' }]);
   };
 
+  // Updates a specific property of a merch item at the given index
   const updateMerchItem = (idx, key, value) => {
     setMerchItems((prev) => {
       const copy = [...prev];
@@ -322,15 +309,15 @@ const CreateEditEvent = () => {
     });
   };
 
+  // Removes a merch item row unless it is the last remaining one
   const removeMerchItem = (idx) => {
     if (merchItems.length <= 1) return;
     setMerchItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  /* ================================================================
-     VALIDATION
-     ================================================================ */
+  
 
+  // Validates all required fields and returns true if the form is ready to submit
   const validate = () => {
     const errs = {};
 
@@ -410,10 +397,9 @@ const CreateEditEvent = () => {
     return Object.keys(errs).length === 0;
   };
 
-  /* ================================================================
-     SUBMIT
-     ================================================================ */
+  
 
+  // Submits the event form to create a new event or update an existing one
   const handleSubmit = async (e) => {
     e.preventDefault();
     setAlert(null);
@@ -481,11 +467,11 @@ const CreateEditEvent = () => {
 
       let res;
       if (isEdit) {
-        // For Published events, only send backend-allowed fields
-        // to avoid 400 rejection from the state-machine
+        
+        
         if (eventStatus === 'Published') {
           const allowedKeys = ['description', 'registrationDeadline', 'registrationLimit', 'status'];
-          // Backend allows formSchema edits when no registrations yet (formLocked === false)
+          
           if (!formLocked) {
             allowedKeys.push('formSchema');
           }
@@ -516,9 +502,7 @@ const CreateEditEvent = () => {
     }
   };
 
-  /* ================================================================
-     RENDER
-     ================================================================ */
+  
 
   if (pageLoading) {
     return (
@@ -535,7 +519,7 @@ const CreateEditEvent = () => {
     <div className="create-event">
       <div className="create-event__content">
         <div className="create-event__card">
-          {/* ── Back Button ──────────────────────────────────────── */}
+          {}
           {isEdit && (
             <button
               className="edit-event__back"
@@ -555,7 +539,7 @@ const CreateEditEvent = () => {
               : 'Set up a new event or merchandise sale for your organization.'}
           </p>
 
-          {/* ── Status warning banners ───────────────────────────── */}
+          {}
           {isEdit && eventStatus === 'Published' && (
             <div className="edit-event__banner edit-event__banner--warning">
                <strong>Published event.</strong> Only description, deadline, and capacity can be edited.
@@ -577,7 +561,7 @@ const CreateEditEvent = () => {
           {alert && <div className={`alert alert--${alert.type}`}>{alert.message}</div>}
 
           <form className="form" onSubmit={handleSubmit}>
-            {/* ── Event Type Toggle ────────────────────────────── */}
+            {}
             <div className="form-group">
               <label className="form-label">Event Type *</label>
               <div className="type-toggle">
@@ -600,7 +584,7 @@ const CreateEditEvent = () => {
               </div>
             </div>
 
-            {/* ── Common Fields ─────────────────────────────────── */}
+            {}
             <h2 className="create-event__section-title"> Basic Information</h2>
 
             <div className="form-group">
@@ -782,7 +766,7 @@ const CreateEditEvent = () => {
               </div>
             </div>
 
-            {/* Tags */}
+            {}
             <div className="form-group">
               <label className="form-label">Tags</label>
               <div className="tags-input">
@@ -807,7 +791,7 @@ const CreateEditEvent = () => {
               <p className="form-help">Press Enter or comma to add a tag</p>
             </div>
 
-            {/* ── Team Event Toggle ──────────────────────────────── */}
+            {}
             {eventType === 'normal' && (
               <>
                 <h2 className="create-event__section-title"> Team Settings</h2>
@@ -862,7 +846,7 @@ const CreateEditEvent = () => {
               </>
             )}
 
-            {/* ── Form Builder (Normal Events) ───────────────────── */}
+            {}
             {eventType === 'normal' && (
               <>
                 <h2 className="create-event__section-title">
@@ -898,7 +882,7 @@ const CreateEditEvent = () => {
                   >
                     <span className="field-index">{idx + 1}</span>
                     <div className="field-inputs">
-                      {/* Name field (internal identifier) */}
+                      {}
                       <div className="field-row-inline">
                         <input
                           className="form-input field-input-sm"
@@ -941,7 +925,7 @@ const CreateEditEvent = () => {
                         </label>
                       </div>
 
-                      {/* Dropdown options */}
+                      {}
                       {field.fieldType === 'dropdown' && (
                         <div className="form-group">
                           <input
@@ -966,7 +950,7 @@ const CreateEditEvent = () => {
                         </div>
                       )}
 
-                      {/* Action buttons */}
+                      {}
                       {!builderDisabled && (
                         <div className="field-row-inline edit-event__field-actions">
                           <button
@@ -1009,7 +993,7 @@ const CreateEditEvent = () => {
               </>
             )}
 
-            {/* ── Merchandise Config ─────────────────────────────── */}
+            {}
             {eventType === 'merchandise' && (
               <>
                 <h2 className="create-event__section-title"> Merchandise Configuration</h2>
@@ -1120,7 +1104,7 @@ const CreateEditEvent = () => {
               </>
             )}
 
-            {/* ── Submit ─────────────────────────────────────────── */}
+            {}
             {!cannotEditAnything && (
               <button className="btn-submit" type="submit" disabled={loading}>
                 {loading ? (

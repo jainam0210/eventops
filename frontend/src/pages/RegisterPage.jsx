@@ -1,13 +1,4 @@
-/**
- * Register Page
- *
- * Registration is open to both IIIT-H students and external participants.
- * Users choose their participant type first:
- *   - IIIT-H → email must end with @iiit.ac.in
- *   - Non-IIIT-H → any valid email, college name required
- *
- * Role is always hardcoded to "participant".
- */
+
 
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
@@ -15,16 +6,9 @@ import { useAuth } from '../context/AuthContext';
 import { authAPI } from '../services/api';
 import '../styles/RegisterPage.css';
 
-/* ================================================================
-   CONSTANTS
-   ================================================================ */
-
 const IIIT_EMAIL_REGEX = /@(.+\.)?iiit\.ac\.in$/i;
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Registration form page for new participants with IIIT vs external type switching
 const RegisterPage = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -44,15 +28,17 @@ const RegisterPage = () => {
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState(null);
 
-  /* ---- handlers ------------------------------------------------ */
+  
 
+  // Switches the participant type and clears any email validation error
   const handleTypeChange = (type) => {
     setParticipantType(type);
-    // Clear email error when switching type
+    
     if (errors.email) setErrors((prev) => ({ ...prev, email: '' }));
     setAlert(null);
   };
 
+  // Updates a single form field and clears its validation error
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -60,14 +46,15 @@ const RegisterPage = () => {
     setAlert(null);
   };
 
+  // Validates all registration fields including IIIT email format for IIIT users
   const validate = () => {
     const errs = {};
 
-    // First Name
+    
     if (!formData.firstName.trim()) errs.firstName = 'First name is required';
     else if (formData.firstName.trim().length < 2) errs.firstName = 'Min 2 characters';
 
-    // Email
+    
     if (!formData.email) {
       errs.email = 'Email is required';
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
@@ -76,20 +63,20 @@ const RegisterPage = () => {
       errs.email = 'IIIT-H students must use their @iiit.ac.in email address';
     }
 
-    // Password
+    
     if (!formData.password) errs.password = 'Password is required';
     else if (formData.password.length < 6) errs.password = 'Min 6 characters';
 
-    // Confirm
+    
     if (!formData.confirmPassword) errs.confirmPassword = 'Please confirm your password';
     else if (formData.password !== formData.confirmPassword)
       errs.confirmPassword = 'Passwords do not match';
 
-    // Contact (optional)
+    
     if (formData.contactNumber && !/^[0-9]{10}$/.test(formData.contactNumber))
       errs.contactNumber = 'Must be exactly 10 digits';
 
-    // College name required for external participants
+    
     if (participantType === 'External' && !formData.collegeName.trim())
       errs.collegeName = 'College / Institution name is required for external participants';
 
@@ -97,6 +84,7 @@ const RegisterPage = () => {
     return Object.keys(errs).length === 0;
   };
 
+  // Submits the registration form, stores the token, and redirects to onboarding
   const handleSubmit = async (e) => {
     e.preventDefault();
     setAlert(null);
@@ -139,7 +127,7 @@ const RegisterPage = () => {
     }
   };
 
-  /* ---- render -------------------------------------------------- */
+  
 
   const isIIIT = participantType === 'IIIT User';
 
@@ -159,7 +147,7 @@ const RegisterPage = () => {
         )}
 
         <form className="form form--gap-sm" onSubmit={handleSubmit}>
-          {/* ── Participant Type Toggle ──────────────────────────── */}
+          {}
           <div className="form-group">
             <label className="form-label">I am a *</label>
             <div className="participant-type-toggle">
@@ -180,7 +168,7 @@ const RegisterPage = () => {
             </div>
           </div>
 
-          {/* ── First Name ──────────────────────────────────────── */}
+          {}
           <div className="form-group">
             <label className="form-label" htmlFor="firstName">First Name *</label>
             <input
@@ -195,7 +183,7 @@ const RegisterPage = () => {
             {errors.firstName && <span className="form-error">{errors.firstName}</span>}
           </div>
 
-          {/* ── Last Name ───────────────────────────────────────── */}
+          {}
           <div className="form-group">
             <label className="form-label" htmlFor="lastName">Last Name</label>
             <input
@@ -209,7 +197,7 @@ const RegisterPage = () => {
             />
           </div>
 
-          {/* ── Email ───────────────────────────────────────────── */}
+          {}
           <div className="form-group">
             <label className="form-label" htmlFor="email">
               {isIIIT ? 'IIIT Email Address *' : 'Email Address *'}
@@ -238,7 +226,7 @@ const RegisterPage = () => {
             )}
           </div>
 
-          {/* ── College Name (External only) ────────────────────── */}
+          {}
           {!isIIIT && (
             <div className="form-group">
               <label className="form-label" htmlFor="collegeName">College / Institution *</label>
@@ -255,7 +243,7 @@ const RegisterPage = () => {
             </div>
           )}
 
-          {/* ── Password ────────────────────────────────────────── */}
+          {}
           <div className="form-group">
             <label className="form-label" htmlFor="password">Password *</label>
             <input
@@ -271,7 +259,7 @@ const RegisterPage = () => {
             {errors.password && <span className="form-error">{errors.password}</span>}
           </div>
 
-          {/* ── Confirm Password ────────────────────────────────── */}
+          {}
           <div className="form-group">
             <label className="form-label" htmlFor="confirmPassword">Confirm Password *</label>
             <input
@@ -287,7 +275,7 @@ const RegisterPage = () => {
             {errors.confirmPassword && <span className="form-error">{errors.confirmPassword}</span>}
           </div>
 
-          {/* ── Contact ─────────────────────────────────────────── */}
+          {}
           <div className="form-group">
             <label className="form-label" htmlFor="contactNumber">Contact Number (optional)</label>
             <input

@@ -1,21 +1,11 @@
-/**
- * ManageEvent Page (Section 10.3)
- *
- * Tabbed interface for managing a single event:
- *   Tab 1 — Overview:  Name, Type, Status, Dates, Pricing + status-change buttons
- *   Tab 2 — Analytics: Revenue, Registrations, Attendance (visual bars)
- *   Tab 3 — Participants: Data table with Search, Filter, Export CSV
- */
+
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { eventsAPI, organizerAPI, teamsAPI } from '../../services/api';
 import '../../styles/ManageEvent.css';
 
-/* ================================================================
-   HELPERS
-   ================================================================ */
-
+// Formats a date into a short weekday, month, day, year string
 const fmtDate = (d) => {
   if (!d) return 'TBD';
   return new Date(d).toLocaleDateString('en-US', {
@@ -23,6 +13,7 @@ const fmtDate = (d) => {
   });
 };
 
+// Formats a date into a 12-hour time string
 const fmtTime = (d) => {
   if (!d) return '';
   return new Date(d).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
@@ -44,10 +35,7 @@ const VALID_TRANSITIONS = {
   Closed:    [],
 };
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Organizer management page for a single event with participants, analytics, and payment review
 const ManageEvent = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -62,28 +50,29 @@ const ManageEvent = () => {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
 
-  /* ── Participant filters ───────────────────────────────────────── */
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [partPage, setPartPage] = useState(1);
   const [partTotal, setPartTotal] = useState(0);
   const [partPages, setPartPages] = useState(1);
 
-  /* ── Payment approvals (Tier A) ────────────────────────────────── */
+  
   const [pendingPayments, setPendingPayments] = useState([]);
   const [allPayments, setAllPayments] = useState([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [allPaymentsLoading, setAllPaymentsLoading] = useState(false);
   const [allPaymentsAnalytics, setAllPaymentsAnalytics] = useState(null);
-  const [reviewModal, setReviewModal] = useState(null); // registration object
+  const [reviewModal, setReviewModal] = useState(null); 
   const [approvalLoading, setApprovalLoading] = useState(false);
 
-  /* ── Teams management (team events) ────────────────────────────── */
+  
   const [teamsData, setTeamsData] = useState(null);
   const [teamsLoading, setTeamsLoading] = useState(false);
 
-  /* ── Fetch event ───────────────────────────────────────────────── */
+  
   useEffect(() => {
+    // Loads the event details by id on mount
     const fetchEvent = async () => {
       try {
         const res = await eventsAPI.getById(id);
@@ -97,9 +86,10 @@ const ManageEvent = () => {
     fetchEvent();
   }, [id]);
 
-  /* ── Fetch analytics when tab switches ─────────────────────────── */
+  
   useEffect(() => {
     if (activeTab !== 'analytics' || analytics) return;
+    // Loads analytics data when the analytics tab is first opened
     const fetchAnalytics = async () => {
       setAnalyticsLoading(true);
       try {
@@ -114,7 +104,8 @@ const ManageEvent = () => {
     fetchAnalytics();
   }, [activeTab, id, analytics]);
 
-  /* ── Fetch participants when tab switches or filters change ─────── */
+  
+  // Fetches a paginated and filtered list of participants for this event
   const fetchParticipants = useCallback(async () => {
     setPartLoading(true);
     try {
@@ -138,7 +129,8 @@ const ManageEvent = () => {
     if (activeTab === 'participants') fetchParticipants();
   }, [activeTab, fetchParticipants]);
 
-  /* ── Fetch pending payments when approvals tab is active ────────── */
+  
+  // Fetches payment submissions that are still waiting for approval
   const fetchPendingPayments = useCallback(async () => {
     setPaymentsLoading(true);
     try {
@@ -157,8 +149,9 @@ const ManageEvent = () => {
     if (activeTab === 'approvals') fetchPendingPayments();
   }, [activeTab, fetchPendingPayments]);
 
-  /* ── Fetch all payment requests when requests tab is active ────── */
+  
   const [allPaymentsError, setAllPaymentsError] = useState(null);
+  // Fetches all payment records and computes a quick summary of approved, pending, and rejected counts
   const fetchAllPayments = useCallback(async () => {
     setAllPaymentsLoading(true);
     setAllPaymentsError(null);
@@ -167,7 +160,7 @@ const ManageEvent = () => {
       if (res.data.success) {
         const data = res.data.data;
         setAllPayments(data);
-        // Compute merchandise analytics
+        
         const purchased = data.filter(r => r.paymentStatus === 'Approved').length;
         const pending   = data.filter(r => r.paymentStatus === 'Pending').length;
         const rejected  = data.filter(r => r.paymentStatus === 'Rejected').length;
@@ -186,9 +179,10 @@ const ManageEvent = () => {
     if (activeTab === 'analytics' && (event?.type === 'merchandise' || (event?.type === 'normal' && (event?.price || 0) > 0)) && !allPaymentsAnalytics) fetchAllPayments();
   }, [activeTab, fetchAllPayments, event?.type, allPaymentsAnalytics]);
 
-  /* ── Fetch teams when tab switches ─────────────────────────────── */
+  
   useEffect(() => {
     if (activeTab !== 'teams' || teamsData) return;
+    // Loads teams data when the teams tab is first opened
     const fetchTeams = async () => {
       setTeamsLoading(true);
       try {
@@ -208,14 +202,15 @@ const ManageEvent = () => {
     fetchTeams();
   }, [activeTab, id, teamsData]);
 
-  /* ── Approve / Reject payment handler ──────────────────────────── */
+  
+  // Approves or rejects a payment submission and removes it from the pending list
   const handlePaymentAction = async (registrationId, status) => {
     const action = status === 'Approved' ? 'approve' : 'reject';
     if (!window.confirm(`Are you sure you want to ${action} this payment?`)) return;
     setApprovalLoading(true);
     try {
       await organizerAPI.approveRejectPayment(id, registrationId, { status });
-      // Remove from pending list (optimistic UI)
+      
       setPendingPayments((prev) => prev.filter((p) => p._id !== registrationId));
       setReviewModal(null);
     } catch (err) {
@@ -225,7 +220,8 @@ const ManageEvent = () => {
     }
   };
 
-  /* ── Status change handler ─────────────────────────────────────── */
+  
+  // Changes the event status to the given value and refreshes the event data
   const handleStatusChange = async (newStatus) => {
     if (!window.confirm(`Change event status to "${newStatus}"?`)) return;
     setStatusUpdating(true);
@@ -233,7 +229,7 @@ const ManageEvent = () => {
       const res = await eventsAPI.update(id, { status: newStatus });
       if (res.data.success) {
         setEvent(res.data.data);
-        // Refresh analytics if available
+        
         setAnalytics(null);
       }
     } catch (err) {
@@ -243,9 +239,10 @@ const ManageEvent = () => {
     }
   };
 
-  /* ── Delete event handler ──────────────────────────────────────── */
+  
   const [deleting, setDeleting] = useState(false);
 
+  // Permanently deletes the event after confirmation and redirects to the dashboard
   const handleDeleteEvent = async () => {
     const confirmed = window.confirm(
       `⚠️ Delete "${event?.name}"?\n\nThis will permanently delete the event along with ALL registrations, teams, and chat messages. This cannot be undone.`
@@ -261,7 +258,8 @@ const ManageEvent = () => {
     }
   };
 
-  /* ── CSV Export handler ────────────────────────────────────────── */
+  
+  // Downloads the participant list for this event as a CSV file
   const handleExportCSV = async () => {
     try {
       const res = await organizerAPI.exportCSV(id);
@@ -279,7 +277,7 @@ const ManageEvent = () => {
     }
   };
 
-  /* ── Loading / Error ───────────────────────────────────────────── */
+  
   if (loading) {
     return (
       <div className="manage__loading">
@@ -304,13 +302,12 @@ const ManageEvent = () => {
   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.Draft;
   const transitions = VALID_TRANSITIONS[storedStatus] || [];
 
-  /* ================================================================
-     RENDER
-     ================================================================ */
+  
+
   return (
     <div className="manage">
       <div className="manage__container">
-        {/* ── Back + Title ──────────────────────────────────────── */}
+        {}
         <button
           className="manage__back"
           onClick={() => navigate('/organizer')}
@@ -345,7 +342,7 @@ const ManageEvent = () => {
           </button>
         </div>
 
-        {/* ── Tabs ──────────────────────────────────────────────── */}
+        {}
         <div className="manage__tabs">
           {[
             'overview',
@@ -372,12 +369,12 @@ const ManageEvent = () => {
           ))}
         </div>
 
-        {/* ══════════════════════════════════════════════════════════
-            TAB 1 — OVERVIEW
-            ══════════════════════════════════════════════════════════ */}
+        {
+
+}
         {activeTab === 'overview' && (
           <div className="manage__card">
-            {/* Status Actions */}
+            {}
             {transitions.length > 0 && (
               <div className="manage__status-actions">
                 <h3 className="manage__mini-title">Change Status</h3>
@@ -397,7 +394,7 @@ const ManageEvent = () => {
               </div>
             )}
 
-            {/* Info grid */}
+            {}
             <div className="manage__info-grid">
               <div className="manage__info-item">
                 <span className="manage__info-label"> Start Date</span>
@@ -454,7 +451,7 @@ const ManageEvent = () => {
               </div>
             </div>
 
-            {/* Eligibility */}
+            {}
             {event.eligibility?.length > 0 && (
               <div className="manage__section">
                 <h3 className="manage__mini-title">Eligibility</h3>
@@ -466,7 +463,7 @@ const ManageEvent = () => {
               </div>
             )}
 
-            {/* Tags */}
+            {}
             {event.tags?.length > 0 && (
               <div className="manage__section">
                 <h3 className="manage__mini-title">Tags</h3>
@@ -478,7 +475,7 @@ const ManageEvent = () => {
               </div>
             )}
 
-            {/* Description */}
+            {}
             <div className="manage__section">
               <h3 className="manage__mini-title">Description</h3>
               <div className="manage__desc">
@@ -488,7 +485,7 @@ const ManageEvent = () => {
               </div>
             </div>
 
-            {/* Team info */}
+            {}
             {event.isTeamEvent && (
               <div className="manage__section">
                 <h3 className="manage__mini-title"> Team Event</h3>
@@ -496,7 +493,7 @@ const ManageEvent = () => {
               </div>
             )}
 
-            {/* Form fields summary */}
+            {}
             {event.type === 'normal' && event.formSchema?.length > 0 && (
               <div className="manage__section">
                 <h3 className="manage__mini-title"> Form Fields</h3>
@@ -513,7 +510,7 @@ const ManageEvent = () => {
               </div>
             )}
 
-            {/* Danger zone — Delete Event */}
+            {}
             <div className="manage__section manage__danger-zone">
               <h3 className="manage__mini-title" style={{ color: '#dc2626' }}>⚠️ Danger Zone</h3>
               <p style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '0.75rem' }}>
@@ -531,9 +528,9 @@ const ManageEvent = () => {
           </div>
         )}
 
-        {/* ══════════════════════════════════════════════════════════
-            TAB 2 — ANALYTICS
-            ══════════════════════════════════════════════════════════ */}
+        {
+
+}
         {activeTab === 'analytics' && (
           <div className="manage__card">
             {analyticsLoading ? (
@@ -542,9 +539,9 @@ const ManageEvent = () => {
               </div>
             ) : analytics ? (
               <>
-                {/* Summary cards */}
+                {}
                 {event.type === 'merchandise' ? (
-                  /* ── Merchandise-specific analytics ── */
+                  
                   <>
                     <div className="manage__analytics-grid">
                       <div className="manage__analytics-card manage__analytics-card--purple">
@@ -573,7 +570,7 @@ const ManageEvent = () => {
                       </div>
                     </div>
 
-                    {/* Visual bars */}
+                    {}
                     {(() => {
                       const purchased = allPaymentsAnalytics?.purchased ?? 0;
                       const pending   = allPaymentsAnalytics?.pending ?? 0;
@@ -613,7 +610,7 @@ const ManageEvent = () => {
                     })()}
                   </>
                 ) : (
-                  /* ── Normal event analytics ── */
+                  
                   <>
                     <div className="manage__analytics-grid">
                       <div className="manage__analytics-card manage__analytics-card--purple">
@@ -646,7 +643,7 @@ const ManageEvent = () => {
                       </div>
                     </div>
 
-                    {/* Visual bars */}
+                    {}
                     <div className="manage__bars-section">
                       <h3 className="manage__mini-title">Registration Breakdown</h3>
                       <div className="manage__bars">
@@ -683,7 +680,7 @@ const ManageEvent = () => {
                   </>
                 )}
 
-                {/* Capacity */}
+                {}
                 {analytics.capacity?.limit && (
                   <div className="manage__bars-section">
                     <h3 className="manage__mini-title">Capacity</h3>
@@ -710,12 +707,12 @@ const ManageEvent = () => {
           </div>
         )}
 
-        {/* ══════════════════════════════════════════════════════════
-            TAB 3 — PARTICIPANTS
-            ══════════════════════════════════════════════════════════ */}
+        {
+
+}
         {activeTab === 'participants' && (
           <div className="manage__card">
-            {/* Controls */}
+            {}
             <div className="manage__part-controls">
               <input
                 className="form-input manage__search-input"
@@ -742,7 +739,7 @@ const ManageEvent = () => {
               </button>
             </div>
 
-            {/* Table */}
+            {}
             {partLoading ? (
               <div className="manage__loader">
                 <div className="spinner" /> Loading participants…
@@ -788,7 +785,7 @@ const ManageEvent = () => {
                   </table>
                 </div>
 
-                {/* Pagination */}
+                {}
                 {partPages > 1 && (
                   <div className="manage__pagination">
                     <button
@@ -817,13 +814,13 @@ const ManageEvent = () => {
           </div>
         )}
 
-        {/* ══════════════════════════════════════════════════════════
-            TAB — STOCK MANAGEMENT (Merchandise events only)
-            ══════════════════════════════════════════════════════════ */}
+        {
 
-        {/* ══════════════════════════════════════════════════════════
-            TAB — REQUESTS (Merchandise events — all payment requests)
-            ══════════════════════════════════════════════════════════ */}
+}
+
+        {
+
+}
         {activeTab === 'requests' && event.type === 'merchandise' && (
           <div className="manage__card">
             <h3 className="manage__mini-title" style={{ marginBottom: 16 }}>
@@ -887,9 +884,9 @@ const ManageEvent = () => {
           </div>
         )}
 
-        {/* ══════════════════════════════════════════════════════════
-            TAB — STOCK MANAGEMENT (Merchandise events only) — original
-            ══════════════════════════════════════════════════════════ */}
+        {
+
+}
         {activeTab === 'stock' && event.type === 'merchandise' && (
           <div className="manage__card">
             <h3 className="manage__mini-title" style={{ marginBottom: 16 }}>
@@ -949,9 +946,9 @@ const ManageEvent = () => {
           </div>
         )}
 
-        {/* ══════════════════════════════════════════════════════════
-            TAB 4 — APPROVALS (Merchandise + Paid normal events)
-            ══════════════════════════════════════════════════════════ */}
+        {
+
+}
         {activeTab === 'approvals' && (
           <div className="manage__card">
             <h3 className="manage__mini-title" style={{ marginBottom: 16 }}>
@@ -1015,9 +1012,9 @@ const ManageEvent = () => {
           </div>
         )}
 
-        {/* ══════════════════════════════════════════════════════════
-            TAB — TEAMS (Team events only)
-            ══════════════════════════════════════════════════════════ */}
+        {
+
+}
         {activeTab === 'teams' && (
           <div className="manage__card">
             <h2 className="manage__card-title">Team Management</h2>
@@ -1032,7 +1029,7 @@ const ManageEvent = () => {
               </div>
             ) : (
               <>
-                {/* Summary stats */}
+                {}
                 <div className="manage__feedback-summary" style={{ marginBottom: 24 }}>
                   <div className="manage__feedback-stat">
                     <span className="manage__feedback-stat-value">{teamsData.summary.totalTeams}</span>
@@ -1052,7 +1049,7 @@ const ManageEvent = () => {
                   </div>
                 </div>
 
-                {/* Teams list */}
+                {}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   {teamsData.teams.map((team) => (
                     <div
@@ -1111,7 +1108,7 @@ const ManageEvent = () => {
           </div>
         )}
 
-        {/* ── Payment Review Modal ───────────────────────────────── */}
+        {}
         {reviewModal && (
           <div className="review-modal__overlay" onClick={() => setReviewModal(null)}>
             <div className="review-modal" onClick={(e) => e.stopPropagation()}>
@@ -1125,7 +1122,7 @@ const ManageEvent = () => {
 
               <h3 className="review-modal__title">Review Payment</h3>
 
-              {/* Participant info */}
+              {}
               <div className="review-modal__info">
                 <div className="review-modal__info-row">
                   <span className="review-modal__label">Participant:</span>
@@ -1151,7 +1148,7 @@ const ManageEvent = () => {
                 </div>
               </div>
 
-              {/* Items — only for merchandise */}
+              {}
               {event?.type === 'merchandise' && (
                 <div className="review-modal__section">
                   <h4 className="review-modal__section-title"> Items Ordered</h4>
@@ -1167,7 +1164,7 @@ const ManageEvent = () => {
                 </div>
               )}
 
-              {/* Receipt image — merchandise events */}
+              {}
               {event?.type === 'merchandise' && (
                 <div className="review-modal__section">
                   <h4 className="review-modal__section-title"> Payment Receipt</h4>
@@ -1185,7 +1182,7 @@ const ManageEvent = () => {
                 </div>
               )}
 
-              {/* Payment Proof — paid normal events */}
+              {}
               {event?.type === 'normal' && (
                 <div className="review-modal__section">
                   <h4 className="review-modal__section-title">💳 Payment Proof</h4>
@@ -1203,7 +1200,7 @@ const ManageEvent = () => {
                 </div>
               )}
 
-              {/* Action buttons */}
+              {}
               <div className="review-modal__actions">
                 <button
                   type="button"

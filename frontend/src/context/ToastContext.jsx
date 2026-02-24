@@ -1,12 +1,4 @@
-/**
- * Toast Context
- * Global toast notification system for displaying success/error/info messages.
- *
- * Usage:
- *   const { addToast } = useToast();
- *   addToast('Something went wrong', 'error');
- *   addToast('Registration successful!', 'success');
- */
+
 
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import { onApiError } from '../services/api';
@@ -16,21 +8,19 @@ const ToastContext = createContext(null);
 
 let nextId = 1;
 
+// Manages the toast queue and wires up the global API error listener
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
   const timersRef = useRef({});
 
-  /**
-   * Add a toast notification
-   * @param {string} message - Message to display
-   * @param {'success'|'error'|'info'|'warning'} type - Toast type
-   * @param {number} duration - Auto-dismiss duration in ms (default 5000)
-   */
+  
+
+  // Adds a new toast with an auto-dismiss timer and returns its id
   const addToast = useCallback((message, type = 'info', duration = 5000) => {
     const id = nextId++;
     setToasts((prev) => [...prev, { id, message, type }]);
 
-    // Auto-dismiss
+    
     timersRef.current[id] = setTimeout(() => {
       removeToast(id);
     }, duration);
@@ -38,6 +28,7 @@ export const ToastProvider = ({ children }) => {
     return id;
   }, []);
 
+  // Cancels the dismiss timer and removes a toast from the list by id
   const removeToast = useCallback((id) => {
     if (timersRef.current[id]) {
       clearTimeout(timersRef.current[id]);
@@ -46,7 +37,7 @@ export const ToastProvider = ({ children }) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Subscribe to API-level errors (fires from axios interceptor)
+  
   useEffect(() => {
     const unsubscribe = onApiError((message, type) => {
       addToast(message, type);
@@ -58,7 +49,7 @@ export const ToastProvider = ({ children }) => {
     <ToastContext.Provider value={{ addToast, removeToast }}>
       {children}
 
-      {/* Toast Container */}
+      {}
       {toasts.length > 0 && (
         <div className="toast-container" aria-live="polite">
           {toasts.map((toast) => (
@@ -90,10 +81,7 @@ export const ToastProvider = ({ children }) => {
   );
 };
 
-/**
- * Hook to access the toast system
- * @returns {{ addToast: Function, removeToast: Function }}
- */
+// Returns the toast context value; throws if called outside a ToastProvider
 export const useToast = () => {
   const context = useContext(ToastContext);
   if (!context) {

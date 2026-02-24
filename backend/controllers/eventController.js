@@ -5,28 +5,7 @@ const Team = require('../models/Team');
 const Message = require('../models/Message');
 const { sendDiscordEventEmbed } = require('../utils/discordWebhook');
 
-// =========================================================================
-// createEvent  –  ORGANIZER ONLY
-// =========================================================================
-
-/**
- * @desc    Create a new Event (Normal or Merchandise)
- * @route   POST /api/events
- * @access  Private – Organizer
- *
- * Validates:
- *   - type must be 'normal' or 'merchandise'
- *   - normal events must include formSchema[]
- *   - merchandise events must include merchandiseConfig.items[]
- *
- * @body {
- *   name, description, type,
- *   eligibility?, registrationDeadline?, startDate?, endDate?,
- *   registrationLimit?, tags?, price?,
- *   formSchema?           (required for type='normal'),
- *   merchandiseConfig?    (required for type='merchandise')
- * }
- */
+// Creates a new event under the logged-in organizer's account
 const createEvent = async (req, res) => {
   try {
     const {
@@ -47,7 +26,7 @@ const createEvent = async (req, res) => {
       maxTeamSize,
     } = req.body;
 
-    // ── 1. Required field validation ─────────────────────────────────
+    
     if (!name || !description || !type) {
       return res.status(400).json({
         success: false,
@@ -55,9 +34,9 @@ const createEvent = async (req, res) => {
       });
     }
 
-    // ── 2. Type-specific validation ──────────────────────────────────
+    
     if (type === 'normal') {
-      // formSchema is optional for normal events, but if provided validate each field
+      
       if (formSchema && Array.isArray(formSchema) && formSchema.length > 0) {
         for (const field of formSchema) {
           if (!field.label || !field.fieldType) {
@@ -106,7 +85,7 @@ const createEvent = async (req, res) => {
       });
     }
 
-    // ── 3. Date validation ───────────────────────────────────────────
+    
     if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
       return res.status(400).json({
         success: false,
@@ -114,7 +93,7 @@ const createEvent = async (req, res) => {
       });
     }
 
-    // Registration deadline must be before event start date
+    
     if (registrationDeadline && startDate && new Date(registrationDeadline) >= new Date(startDate)) {
       return res.status(400).json({
         success: false,
@@ -122,7 +101,7 @@ const createEvent = async (req, res) => {
       });
     }
 
-    // ── 3b. Price validation (mandatory) ─────────────────────────────
+    
     if (price === undefined || price === null || price === '') {
       return res.status(400).json({
         success: false,
@@ -136,7 +115,7 @@ const createEvent = async (req, res) => {
       });
     }
 
-    // ── 3c. Team event validation ────────────────────────────────────
+    
     if (isTeamEvent) {
       if (!minTeamSize || !maxTeamSize) {
         return res.status(400).json({
@@ -158,7 +137,7 @@ const createEvent = async (req, res) => {
       }
     }
 
-    // ── 3d. Duplicate event check ───────────────────────────────────
+    
     if (name && startDate) {
       const duplicate = await Event.findOne({
         name: name.trim(),
@@ -173,7 +152,7 @@ const createEvent = async (req, res) => {
       }
     }
 
-    // ── 4. Build event object ────────────────────────────────────────
+    
     const eventData = {
       name,
       description,
@@ -189,7 +168,7 @@ const createEvent = async (req, res) => {
     if (tags) eventData.tags = tags;
     eventData.price = Number(price);
 
-    // Team event fields
+    
     if (isTeamEvent) {
       eventData.isTeamEvent = true;
       eventData.minTeamSize = Number(minTeamSize);
@@ -197,7 +176,7 @@ const createEvent = async (req, res) => {
     }
 
     if (type === 'normal') {
-      // Only include formSchema if it has valid fields
+      
       if (formSchema && Array.isArray(formSchema) && formSchema.length > 0) {
         eventData.formSchema = formSchema;
       }
@@ -206,18 +185,18 @@ const createEvent = async (req, res) => {
       eventData.merchandiseConfig = merchandiseConfig;
     }
 
-    // ── 5. Create & return ───────────────────────────────────────────
+    
     const event = await Event.create(eventData);
 
-    // ── 6. Discord webhook: auto-post if created with Published status ─
+    
     if (event.status === 'Published') {
       const organizer = await Organizer.findById(req.user._id).select(
         'firstName category discordWebhookUrl'
       );
       if (organizer?.discordWebhookUrl) {
-        // Fire-and-forget: don't block the response
+        
         sendDiscordEventEmbed(organizer.discordWebhookUrl, event, organizer).catch(
-          () => {} // already logged inside the utility
+          () => {} 
         );
       }
     }
@@ -246,24 +225,7 @@ const createEvent = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getEvents  –  ANY AUTHENTICATED USER  (Advanced Search & Filters)
-// =========================================================================
-
-/**
- * @desc    Get all events with advanced search, filters & pagination
- * @route   GET /api/events
- * @access  Private
- *
- * @query   search      - Fuzzy match on event name AND organizer name (regex)
- * @query   type        - Filter by event type ('normal' | 'merchandise')
- * @query   organizerId - Filter by organizer ObjectId
- * @query   startDate   - Filter events starting on or after this ISO date
- * @query   endDate     - Filter events ending on or before this ISO date
- * @query   tag         - Filter by tag (partial match)
- * @query   page        - Pagination page number (default: 1)
- * @query   limit       - Items per page (default: 20)
- */
+// Returns a filtered, paginated list of published events
 const getEvents = async (req, res) => {
   try {
     const {
@@ -277,15 +239,15 @@ const getEvents = async (req, res) => {
       limit = 20,
     } = req.query;
 
-    // Build filter object
+    
     const filter = {};
     if (type) filter.type = type;
     if (organizerId) filter.organizerId = organizerId;
     if (tag) filter.tags = { $in: [tag] };
 
-    // ── Hide Draft events from non-organizer/non-admin users ─────
-    // Organizers only see their own drafts; admins see everything.
-    // We use $and so this coexists with the search $or added later.
+    
+    
+    
     if (req.user.role === 'organizer') {
       if (!filter.$and) filter.$and = [];
       filter.$and.push({
@@ -298,28 +260,28 @@ const getEvents = async (req, res) => {
       filter.status = { $ne: 'Draft' };
     }
 
-    // ── Date range filter ────────────────────────────────────────────
+    
     if (startDate || endDate) {
       filter.startDate = {};
       if (startDate) filter.startDate.$gte = new Date(startDate);
       if (endDate) {
-        // Set to end of day (23:59:59.999) so same-day queries work
+        
         const endOfDay = new Date(endDate);
         endOfDay.setUTCHours(23, 59, 59, 999);
         filter.startDate.$lte = endOfDay;
       }
-      // Remove empty object if neither branch ran
+      
       if (Object.keys(filter.startDate).length === 0) delete filter.startDate;
     }
 
-    // ── Fuzzy search on event name AND organizer name ────────────────
-    // Strategy: if `search` is provided, first find organizer IDs whose
-    // firstName matches the regex, then $or-match event name OR those IDs.
+    
+    
+    
     if (search) {
       const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(escapedSearch, 'i');
 
-      // Find organizers whose name matches the search term
+      
       const matchingOrganizers = await Organizer.find({
         $or: [
           { firstName: regex },
@@ -365,28 +327,12 @@ const getEvents = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getTrendingEvents  –  ANY AUTHENTICATED USER
-// =========================================================================
-
-/**
- * @desc    Get top 6 trending events (most registrations in last 24 hours)
- * @route   GET /api/events/trending
- * @access  Private
- *
- * Logic:
- *   1. Aggregate registrations created in the last 24 hours.
- *   2. For team registrations, count each team member individually
- *      (teamSize field on Registration).
- *   3. Sort by total individual registrations, return top 6.
- *   4. Don't show registration count to users — just the ordering.
- *   5. Fall back to top 6 by all-time registrationCount if no recent data.
- */
+// Returns the top events sorted by registration count
 const getTrendingEvents = async (req, res) => {
   try {
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-    // Aggregate registrations from the last 24 hours, counting team members individually
+    
     const pipeline = [
       {
         $match: {
@@ -398,7 +344,7 @@ const getTrendingEvents = async (req, res) => {
         $group: {
           _id: '$eventId',
           recentCount: {
-            $sum: { $ifNull: ['$teamSize', 1] }, // teamSize for team regs, 1 for individual
+            $sum: { $ifNull: ['$teamSize', 1] }, 
           },
         },
       },
@@ -416,13 +362,13 @@ const getTrendingEvents = async (req, res) => {
         status: { $ne: 'Draft' },
       }).populate('organizerId', 'firstName lastName email category');
 
-      // Re-sort in aggregation order
+      
       const idOrder = {};
       trendingEventIds.forEach((id, i) => { idOrder[id.toString()] = i; });
       trending.sort((a, b) => (idOrder[a._id.toString()] || 0) - (idOrder[b._id.toString()] || 0));
     }
 
-    // Fall-back if fewer than 6 trending events
+    
     if (!trending || trending.length < 6) {
       trending = await Event.find({ status: { $ne: 'Draft' } })
         .populate('organizerId', 'firstName lastName email category')
@@ -445,18 +391,7 @@ const getTrendingEvents = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getEventById  –  ANY AUTHENTICATED USER
-// =========================================================================
-
-/**
- * @desc    Get a single event by ID (full details)
- * @route   GET /api/events/:id
- * @access  Private
- *
- * Returns the complete event document including formSchema (normal)
- * or merchandiseConfig (merchandise).
- */
+// Returns full details for a single event by id
 const getEventById = async (req, res) => {
   try {
     const event = await Event.findById(req.params.id).populate(
@@ -471,7 +406,7 @@ const getEventById = async (req, res) => {
       });
     }
 
-    // ── Hide Draft events from non-owner / non-admin users ──────────
+    
     if (
       event.status === 'Draft' &&
       req.user.role !== 'admin' &&
@@ -490,7 +425,7 @@ const getEventById = async (req, res) => {
   } catch (error) {
     console.error('Get Event By ID Error:', error);
 
-    // Handle invalid ObjectId format
+    
     if (error.kind === 'ObjectId' || error.name === 'CastError') {
       return res.status(400).json({
         success: false,
@@ -506,25 +441,7 @@ const getEventById = async (req, res) => {
   }
 };
 
-// =========================================================================
-// updateEvent  –  ORGANIZER (owner) ONLY  +  STATUS STATE-MACHINE
-// =========================================================================
-
-/**
- * @desc    Update an existing event with strict status-based editing rules
- * @route   PUT /api/events/:id
- * @access  Private – Organizer (must be event owner)
- *
- * Section 10.4 — State-machine editing rules:
- *
- *   Draft       → Free edits to ALL fields. Can transition to "Published".
- *   Published   → If registrations > 0 ⇒ formLocked = true.
- *                  ONLY allow: description, extending registrationDeadline,
- *                  increasing registrationLimit, or status → "Closed".
- *   Ongoing     → NO detail edits.  Only status → "Completed" or "Closed".
- *   Completed   → NO detail edits.  Only status → "Closed".
- *   Closed      → NO edits at all.
- */
+// Updates event fields; locks certain fields once registrations exist
 const updateEvent = async (req, res) => {
   try {
     const event = await Event.findById(req.params.id);
@@ -536,7 +453,7 @@ const updateEvent = async (req, res) => {
       });
     }
 
-    // Verify ownership
+    
     if (event.organizerId.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
@@ -547,12 +464,12 @@ const updateEvent = async (req, res) => {
     const currentStatus = event.status || 'Draft';
     const updates = { ...req.body };
 
-    // Never allow changing type or ownership
+    
     delete updates.type;
     delete updates.organizerId;
     delete updates.registrationCount;
 
-    // ── VALID STATUS TRANSITIONS ────────────────────────────────────
+    
     const validTransitions = {
       Draft: ['Published'],
       Published: ['Closed'],
@@ -561,7 +478,7 @@ const updateEvent = async (req, res) => {
       Closed: [],
     };
 
-    // Validate status transition if requested
+    
     if (updates.status && updates.status !== currentStatus) {
       const allowed = validTransitions[currentStatus] || [];
       if (!allowed.includes(updates.status)) {
@@ -571,7 +488,7 @@ const updateEvent = async (req, res) => {
         });
       }
 
-      // Block publishing if organizer has no Discord webhook configured
+      
       if (currentStatus === 'Draft' && updates.status === 'Published') {
         const organizer = await Organizer.findById(req.user._id).select('discordWebhookUrl');
         if (!organizer || !organizer.discordWebhookUrl || !organizer.discordWebhookUrl.trim()) {
@@ -583,10 +500,10 @@ const updateEvent = async (req, res) => {
       }
     }
 
-    // ── STATUS-BASED EDITING RULES ──────────────────────────────────
+    
 
     if (currentStatus === 'Closed') {
-      // ──────── CLOSED: No edits allowed ────────────────────────────
+      
       return res.status(400).json({
         success: false,
         message: 'Closed events cannot be edited',
@@ -594,7 +511,7 @@ const updateEvent = async (req, res) => {
     }
 
     if (currentStatus === 'Ongoing' || currentStatus === 'Completed') {
-      // ──────── ONGOING / COMPLETED: Only status changes ────────────
+      
       const nonStatusKeys = Object.keys(updates).filter((k) => k !== 'status');
       if (nonStatusKeys.length > 0) {
         return res.status(400).json({
@@ -611,19 +528,19 @@ const updateEvent = async (req, res) => {
     }
 
     if (currentStatus === 'Published') {
-      // ──────── PUBLISHED: Restricted edits ─────────────────────────
+      
       const allowedPublishedFields = ['description', 'registrationDeadline', 'registrationLimit', 'status'];
 
-      // Check database for existing registrations → auto-lock form
+      
       const regCount = await Registration.countDocuments({ eventId: event._id, status: { $ne: 'Cancelled' } });
       if (regCount > 0) {
         updates.formLocked = true;
       } else {
-        // No registrations yet → allow formSchema edits
+        
         allowedPublishedFields.push('formSchema');
       }
 
-      // Explicitly reject formSchema changes when form is locked
+      
       if ((updates.formLocked || event.formLocked) && updates.formSchema !== undefined) {
         return res.status(400).json({
           success: false,
@@ -631,7 +548,7 @@ const updateEvent = async (req, res) => {
         });
       }
 
-      // Filter out disallowed fields
+      
       const attemptedFields = Object.keys(updates).filter((k) => k !== 'formLocked');
       const disallowed = attemptedFields.filter((k) => !allowedPublishedFields.includes(k));
 
@@ -642,7 +559,7 @@ const updateEvent = async (req, res) => {
         });
       }
 
-      // Registration deadline can only be extended (pushed further into the future)
+      
       if (updates.registrationDeadline) {
         const currentDeadline = event.registrationDeadline
           ? new Date(event.registrationDeadline).getTime()
@@ -656,7 +573,7 @@ const updateEvent = async (req, res) => {
         }
       }
 
-      // Registration limit can only be increased
+      
       if (updates.registrationLimit !== undefined) {
         const currentLimit = event.registrationLimit || 0;
         if (Number(updates.registrationLimit) < currentLimit) {
@@ -669,9 +586,9 @@ const updateEvent = async (req, res) => {
     }
 
     if (currentStatus === 'Draft') {
-      // ──────── DRAFT: Free edits — validate formSchema if present ──
+      
 
-      // Duplicate event check on name/startDate change
+      
       const newName = updates.name || event.name;
       const newStart = updates.startDate || event.startDate;
       if (newName && newStart) {
@@ -706,7 +623,7 @@ const updateEvent = async (req, res) => {
         }
       }
 
-      // Date validation for drafts
+      
       const newStartDate = updates.startDate || event.startDate;
       const newEndDate = updates.endDate || event.endDate;
       if (newStartDate && newEndDate && new Date(newStartDate) > new Date(newEndDate)) {
@@ -725,13 +642,13 @@ const updateEvent = async (req, res) => {
       }
     }
 
-    // ── APPLY & RETURN ──────────────────────────────────────────────
+    
     const updated = await Event.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true,
     }).populate('organizerId', 'firstName lastName email category');
 
-    // ── Discord webhook: auto-post on Draft → Published transition ──
+    
     if (
       currentStatus === 'Draft' &&
       updates.status === 'Published' &&
@@ -775,15 +692,7 @@ const updateEvent = async (req, res) => {
   }
 };
 
-// =========================================================================
-// deleteEvent  –  ORGANIZER (owner) or ADMIN
-// =========================================================================
-
-/**
- * @desc    Delete an event
- * @route   DELETE /api/events/:id
- * @access  Private – Organizer (owner) or Admin
- */
+// Deletes an event and removes all related registrations, teams, and messages
 const deleteEvent = async (req, res) => {
   try {
     const event = await Event.findById(req.params.id);
@@ -795,7 +704,7 @@ const deleteEvent = async (req, res) => {
       });
     }
 
-    // Allow deletion by owner or admin
+    
     const isOwner = event.organizerId.toString() === req.user._id.toString();
     const isAdmin = req.user.role === 'admin';
 
@@ -806,7 +715,7 @@ const deleteEvent = async (req, res) => {
       });
     }
 
-    // Cascade: find all teams for this event, delete their messages, then delete teams & registrations
+    
     const eventTeams = await Team.find({ eventId: req.params.id }).select('_id');
     const teamIds = eventTeams.map((t) => t._id);
 

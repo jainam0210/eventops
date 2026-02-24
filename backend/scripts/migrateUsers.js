@@ -1,20 +1,4 @@
-/**
- * Migration Script: Split `users` collection into `participants`, `organizers`, `admins`
- *
- * This script reads all documents from the `users` collection and inserts
- * them into the appropriate new collection based on their `role` field.
- * The original ObjectId (_id) is preserved so all existing references
- * (events, registrations, teams, messages, etc.) remain valid.
- *
- * Usage:
- *   cd backend
- *   node scripts/migrateUsers.js
- *
- * IMPORTANT:
- *   - Run this ONCE after deploying the new model code.
- *   - Back up your database before running.
- *   - The script will skip documents that already exist in the target collection.
- */
+
 
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
@@ -26,6 +10,7 @@ const Participant = require('../models/Participant');
 const Organizer = require('../models/Organizer');
 const Admin = require('../models/Admin');
 
+// Moves documents from the old users collection into the separate role-based collections
 const migrateUsers = async () => {
   try {
     if (!process.env.MONGO_URI) {
@@ -36,7 +21,7 @@ const migrateUsers = async () => {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('✅ Connected to MongoDB');
 
-    // Access the raw `users` collection directly
+    
     const db = mongoose.connection.db;
     const usersCollection = db.collection('users');
 
@@ -78,7 +63,7 @@ const migrateUsers = async () => {
           continue;
       }
 
-      // Check if already migrated
+      
       const existing = await Model.findById(user._id);
       if (existing) {
         console.log(`  ⏭️  ${label} "${user.email}" already exists in target collection. Skipping.`);
@@ -87,14 +72,14 @@ const migrateUsers = async () => {
       }
 
       try {
-        // Build the document for the target collection
-        // Remove the `role` field since the collection itself determines it
-        // Also remove `__v` to let mongoose manage it
+        
+        
+        
         const doc = { ...user };
         delete doc.role;
         delete doc.__v;
 
-        // Insert directly to preserve _id and pre-hashed password
+        
         await Model.collection.insertOne(doc);
 
         switch (role) {

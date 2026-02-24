@@ -1,12 +1,4 @@
-/**
- * Navbar Component
- *
- * Responsive navigation bar with role-based links.
- * - Participant: Dashboard, Browse Events, Clubs, Profile, Logout
- * - Organizer:   Dashboard, Create Event, Profile, Logout
- * - Admin:       Admin Panel, Profile, Logout
- * - Guest:       Login, Register
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -14,13 +6,14 @@ import { useAuth } from '../context/AuthContext';
 import { notificationsAPI } from '../services/api';
 import '../styles/Navbar.css';
 
+// Top navigation bar with role-aware links and unread notification badge
 const Navbar = () => {
   const { isAuthenticated, user, logout } = useAuth();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Fetch unread notification count whenever route changes (participant only)
+  
   useEffect(() => {
     if (!isAuthenticated || user?.role !== 'participant') return;
     let cancelled = false;
@@ -34,14 +27,17 @@ const Navbar = () => {
     return () => { cancelled = true; };
   }, [isAuthenticated, user?.role, location.pathname]);
 
+  // Logs the user out and redirects to the login page
   const handleLogout = () => {
     logout();
     window.location.href = '/login';
   };
 
+  // Toggles the mobile hamburger menu open or closed
   const toggleMenu = () => setMenuOpen((prev) => !prev);
   const closeMenu = () => setMenuOpen(false);
 
+  // Returns true if the given path matches the current URL
   const isActive = (path) => location.pathname === path;
 
   return (
@@ -51,7 +47,7 @@ const Navbar = () => {
            Felicity
         </Link>
 
-        {/* Hamburger (mobile) */}
+        {}
         <button
           className={`navbar__hamburger ${menuOpen ? 'navbar__hamburger--open' : ''}`}
           onClick={toggleMenu}
@@ -63,11 +59,11 @@ const Navbar = () => {
           <span />
         </button>
 
-        {/* Links */}
+        {}
         <div className={`navbar__menu ${menuOpen ? 'navbar__menu--open' : ''}`}>
           {isAuthenticated ? (
             <>
-              {/* ── Participant Links ──────────────────────────── */}
+              {}
               {user?.role === 'participant' && (
                 <>
                   <Link
@@ -106,7 +102,7 @@ const Navbar = () => {
                 </>
               )}
 
-              {/* ── Organizer Links ────────────────────────────── */}
+              {}
               {user?.role === 'organizer' && (
                 <>
                   <Link
@@ -133,7 +129,7 @@ const Navbar = () => {
                 </>
               )}
 
-              {/* ── Admin Links ────────────────────────────────── */}
+              {}
               {user?.role === 'admin' && (
                 <>
                   <Link
@@ -160,7 +156,7 @@ const Navbar = () => {
                 </>
               )}
 
-              {/* ── Common Auth Links ─────────────────────────── */}
+              {}
               <Link
                 to={user?.role === 'organizer' ? '/organizer/profile' : '/profile'}
                 className={`navbar__link ${

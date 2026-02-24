@@ -1,19 +1,10 @@
-/**
- * TicketModal Component
- *
- * Displays a modal overlay with:
- * - QR Code image (rendered from Base64 data-URL)
- * - Ticket ID
- * - Event details
- * - Status badge
- *
- * Used by: EventDetails (post-registration), ParticipantDashboard (view ticket)
- */
+
 
 import React from 'react';
 import AddToCalendar from './AddToCalendar';
 import '../styles/TicketModal.css';
 
+// Modal overlay that shows a registration's QR code, ticket ID, and add-to-calendar button
 const TicketModal = ({ registration, onClose }) => {
   if (!registration) return null;
 
@@ -91,7 +82,7 @@ const TicketModal = ({ registration, onClose }) => {
 
         <p className="ticket-modal__hint">Show this QR code at the venue for entry</p>
 
-        {/* Add to Calendar */}
+        {}
         {registration._id && typeof event === 'object' && event.startDate && (
           <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center' }}>
             <AddToCalendar

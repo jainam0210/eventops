@@ -1,12 +1,4 @@
-/**
- * OrganizerDetail Page (Section 9.8)
- *
- * Shows a specific organizer's profile and their events,
- * split into Upcoming | Past tabs.
- *
- * Info: Name, Category, Description, Contact Email
- * Events: Upcoming | Past
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -14,10 +6,7 @@ import { usersAPI, eventsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import '../styles/OrganizerDetail.css';
 
-/* ================================================================
-   HELPERS
-   ================================================================ */
-
+// Formats a date string into a short month-day-year label
 const formatDate = (dateStr) => {
   if (!dateStr) return 'TBD';
   return new Date(dateStr).toLocaleDateString('en-US', {
@@ -27,6 +16,7 @@ const formatDate = (dateStr) => {
   });
 };
 
+// Formats a date string into a 12-hour time label
 const formatTime = (dateStr) => {
   if (!dateStr) return '';
   return new Date(dateStr).toLocaleTimeString('en-US', {
@@ -35,10 +25,7 @@ const formatTime = (dateStr) => {
   });
 };
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Public profile page for a single organizer showing their bio, stats, and event list
 const OrganizerDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -52,8 +39,9 @@ const OrganizerDetail = () => {
   const [followSaving, setFollowSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('upcoming');
 
-  /* ── Fetch organizer by ID ─────────────────────────────────────── */
+  
   useEffect(() => {
+    // Fetches the organizer's profile data by id
     const fetchOrganizer = async () => {
       try {
         const res = await usersAPI.getOrganizerById(id);
@@ -69,8 +57,9 @@ const OrganizerDetail = () => {
     fetchOrganizer();
   }, [id]);
 
-  /* ── Fetch organizer's events ──────────────────────────────────── */
+  
   useEffect(() => {
+    // Fetches all events belonging to this organizer
     const fetchEvents = async () => {
       try {
         const res = await eventsAPI.getAll({ organizerId: id, limit: 100 });
@@ -86,7 +75,7 @@ const OrganizerDetail = () => {
     fetchEvents();
   }, [id]);
 
-  /* ── Check follow status ───────────────────────────────────────── */
+  
   useEffect(() => {
     if (user?.followedOrganizers) {
       const followedIds = user.followedOrganizers.map((o) =>
@@ -96,7 +85,8 @@ const OrganizerDetail = () => {
     }
   }, [user, id]);
 
-  /* ── Toggle follow ─────────────────────────────────────────────── */
+  
+  // Toggles the current user's follow status for this organizer and persists the change
   const handleToggleFollow = async () => {
     const currentFollowed = (user?.followedOrganizers || []).map((o) =>
       typeof o === 'object' ? o._id : o
@@ -113,20 +103,20 @@ const OrganizerDetail = () => {
         updateUser(res.data.data);
       }
     } catch (err) {
-      setIsFollowing(isFollowing); // revert
+      setIsFollowing(isFollowing); 
       console.error('Follow toggle failed:', err);
     } finally {
       setFollowSaving(false);
     }
   };
 
-  /* ── Categorize events: Upcoming vs Past ───────────────────────── */
+  
   const now = new Date();
   const upcomingEvents = events.filter((e) => {
-    // An event is "upcoming" if it hasn't ended yet (or has no end date and start is in the future)
+    
     if (e.endDate) return new Date(e.endDate) >= now;
     if (e.startDate) return new Date(e.startDate) >= now;
-    return true; // no dates = upcoming by default
+    return true; 
   });
   const pastEvents = events.filter((e) => {
     if (e.endDate) return new Date(e.endDate) < now;
@@ -136,7 +126,7 @@ const OrganizerDetail = () => {
 
   const displayedEvents = activeTab === 'upcoming' ? upcomingEvents : pastEvents;
 
-  /* ── Loading ───────────────────────────────────────────────────── */
+  
   if (loading) {
     return (
       <div className="orgdetail__loading">
@@ -158,11 +148,11 @@ const OrganizerDetail = () => {
 
   const orgName = `${organizer.firstName || ''}${organizer.lastName ? ' ' + organizer.lastName : ''}`;
 
-  /* ── Render ────────────────────────────────────────────────────── */
+  
   return (
     <div className="orgdetail">
       <div className="orgdetail__container">
-        {/* Back */}
+        {}
         <button
           className="orgdetail__back"
           onClick={() => navigate('/clubs')}
@@ -171,7 +161,7 @@ const OrganizerDetail = () => {
           ← Back to Clubs
         </button>
 
-        {/* Profile Card */}
+        {}
         <div className="orgdetail__profile">
           <div className="orgdetail__avatar">
             {(organizer.firstName || '?').charAt(0).toUpperCase()}
@@ -206,13 +196,13 @@ const OrganizerDetail = () => {
           )}
         </div>
 
-        {/* Events Section */}
+        {}
         <div className="orgdetail__events-section">
           <h2 className="orgdetail__events-title">
             Events by {orgName}
           </h2>
 
-          {/* Tabs */}
+          {}
           <div className="orgdetail__tabs">
             <button
               className={`orgdetail__tab ${activeTab === 'upcoming' ? 'orgdetail__tab--active' : ''}`}

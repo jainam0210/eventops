@@ -1,13 +1,7 @@
 const Registration = require('../models/Registration');
 const Event = require('../models/Event');
 
-// =========================================================================
-// Helpers
-// =========================================================================
-
-/**
- * Format a JS Date to ICS DTSTART/DTEND format: YYYYMMDDTHHmmssZ (UTC)
- */
+// Converts a JS Date to the UTC date-time string format required by ICS files
 const toICSDate = (date) => {
   const d = new Date(date);
   const pad = (n) => String(n).padStart(2, '0');
@@ -23,9 +17,7 @@ const toICSDate = (date) => {
   );
 };
 
-/**
- * Escape special ICS characters in text values
- */
+// Escapes special characters in a string so it is safe to use inside an ICS field
 const escapeICS = (str) =>
   String(str || '')
     .replace(/\\/g, '\\\\')
@@ -33,12 +25,10 @@ const escapeICS = (str) =>
     .replace(/,/g, '\\,')
     .replace(/\n/g, '\\n');
 
-/**
- * Build a single VEVENT block
- */
+// Builds a single VEVENT block string for an event and optional registration id
 const buildVEVENT = (event, registrationId) => {
   const start = event.startDate ? toICSDate(event.startDate) : toICSDate(new Date());
-  // If no endDate, default to 1 hour after start
+  
   const end = event.endDate
     ? toICSDate(event.endDate)
     : toICSDate(new Date(new Date(event.startDate).getTime() + 60 * 60 * 1000));
@@ -65,7 +55,7 @@ const buildVEVENT = (event, registrationId) => {
     `SUMMARY:${escapeICS(event.name)}`,
     description ? `DESCRIPTION:${escapeICS(description)}` : '',
     location ? `LOCATION:${escapeICS(location)}` : '',
-    // 30-minute reminder
+    
     'BEGIN:VALARM',
     'TRIGGER:-PT30M',
     'ACTION:DISPLAY',
@@ -77,9 +67,7 @@ const buildVEVENT = (event, registrationId) => {
     .join('\r\n');
 };
 
-/**
- * Wrap VEVENTs in a VCALENDAR
- */
+// Wraps one or more VEVENT blocks inside a VCALENDAR container string
 const buildVCALENDAR = (vevents, calendarName = 'My Events') => {
   return [
     'BEGIN:VCALENDAR',
@@ -94,15 +82,7 @@ const buildVCALENDAR = (vevents, calendarName = 'My Events') => {
   ].join('\r\n');
 };
 
-// =========================================================================
-// exportSingleEvent  –  GET /api/calendar/registration/:registrationId
-// =========================================================================
-
-/**
- * @desc    Download an .ics file for a single registered event
- * @route   GET /api/calendar/registration/:registrationId
- * @access  Private – Participant (must own the registration)
- */
+// Sends a downloadable .ics file for one registered event to the participant
 const exportSingleEvent = async (req, res) => {
   try {
     const { registrationId } = req.params;
@@ -113,7 +93,7 @@ const exportSingleEvent = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Registration not found' });
     }
 
-    // Ownership check: participant must own the registration
+    
     if (registration.userId.toString() !== userId.toString()) {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
@@ -136,16 +116,7 @@ const exportSingleEvent = async (req, res) => {
   }
 };
 
-// =========================================================================
-// exportBatchEvents  –  POST /api/calendar/batch
-// =========================================================================
-
-/**
- * @desc    Download a combined .ics file for multiple registered events
- * @route   POST /api/calendar/batch
- * @access  Private – Participant
- * @body    { registrationIds: ["id1", "id2", ...] }
- */
+// Sends a combined .ics file covering multiple registered events
 const exportBatchEvents = async (req, res) => {
   try {
     const userId = req.user._id;
@@ -155,7 +126,7 @@ const exportBatchEvents = async (req, res) => {
       return res.status(400).json({ success: false, message: 'registrationIds array is required' });
     }
 
-    // Fetch all registrations belonging to this user
+    
     const registrations = await Registration.find({
       _id: { $in: registrationIds },
       userId,
@@ -166,7 +137,7 @@ const exportBatchEvents = async (req, res) => {
     }
 
     const vevents = registrations
-      .filter((r) => r.eventId) // skip if event was deleted
+      .filter((r) => r.eventId) 
       .map((r) => buildVEVENT(r.eventId, r._id));
 
     const ics = buildVCALENDAR(vevents, 'My Registered Events');

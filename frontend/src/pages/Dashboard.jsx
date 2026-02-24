@@ -1,13 +1,4 @@
-/**
- * Organizer Dashboard
- *
- * Landing page for Organizer users after login.
- * Displays:
- *   - Welcome header with quick stats
- *   - List of organizer's own events with status, registrations, dates
- *   - "Create Event" CTA
- *   - Click-through to event detail view
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -15,10 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { eventsAPI } from '../services/api';
 import '../styles/Dashboard.css';
 
-/* ================================================================
-   HELPERS
-   ================================================================ */
-
+// Formats a date string into a short month-day-year label
 const formatDate = (dateStr) => {
   if (!dateStr) return 'TBD';
   return new Date(dateStr).toLocaleDateString('en-US', {
@@ -28,6 +16,7 @@ const formatDate = (dateStr) => {
   });
 };
 
+// Returns a status string for an event based on its start date, end date, and registration deadline
 const getEventStatus = (event) => {
   const now = new Date();
   if (event.endDate && new Date(event.endDate) < now) return 'completed';
@@ -43,10 +32,7 @@ const STATUS_LABELS = {
   completed: 'Completed',
 };
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Organizer dashboard showing event summary stats and a list of their events
 const Dashboard = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -55,8 +41,9 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  /* ── Fetch organizer's events ─────────────────────────────────── */
+  
   useEffect(() => {
+    // Loads all events created by the logged-in organizer
     const fetchEvents = async () => {
       try {
         const res = await eventsAPI.getAll({ organizerId: user._id });
@@ -72,13 +59,13 @@ const Dashboard = () => {
     if (user?._id) fetchEvents();
   }, [user]);
 
-  /* ── Compute stats ─────────────────────────────────────────────── */
+  
   const totalEvents = events.length;
   const totalRegistrations = events.reduce((sum, e) => sum + (e.registrationCount || 0), 0);
   const upcomingCount = events.filter((e) => getEventStatus(e) === 'upcoming').length;
   const ongoingCount = events.filter((e) => getEventStatus(e) === 'ongoing').length;
 
-  /* ── Loading state ─────────────────────────────────────────────── */
+  
   if (!user) {
     return (
       <div className="dashboard">
@@ -94,7 +81,7 @@ const Dashboard = () => {
   return (
     <div className="dashboard">
       <div className="dashboard__content">
-        {/* ── Welcome Card ──────────────────────────────────────── */}
+        {}
         <div className="dashboard__card">
           <div className="dashboard__header-row">
             <div>
@@ -111,7 +98,7 @@ const Dashboard = () => {
             </button>
           </div>
 
-          {/* Stats Grid */}
+          {}
           <div className="info-grid">
             <div className="info-card">
               <div className="info-card__label">Total Events</div>
@@ -132,7 +119,7 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* ── Events List ───────────────────────────────────────── */}
+        {}
         <div className="dashboard__card">
           <h2 className="dashboard__title dashboard__title--sm"> Your Events</h2>
 

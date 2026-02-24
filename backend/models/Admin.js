@@ -1,16 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 
-/**
- * Admin Schema Definition
- *
- * Represents system administrator accounts in the Event Management System.
- * Stored in the 'admins' collection.
- *
- * Fields:
- *   firstName, lastName, email, password  — shared across all roles
- *   (Admin has the most minimal schema — no extra fields needed)
- */
 const adminSchema = new mongoose.Schema(
   {
     firstName: {
@@ -48,25 +38,25 @@ const adminSchema = new mongoose.Schema(
   }
 );
 
-/* ── Virtual: name ────────────────────────────────────────────────── */
+// Returns the full name by joining firstName and lastName
 adminSchema.virtual('name').get(function () {
   if (this.lastName) return `${this.firstName} ${this.lastName}`;
   return this.firstName;
 });
 
-/* ── Virtual: role (always returns 'admin') ───────────────────────── */
+// Returns the fixed role string for this model
 adminSchema.virtual('role').get(function () {
   return 'admin';
 });
 
-/* ── Pre-save: hash password ──────────────────────────────────────── */
+// Hashes the password before saving if it was changed
 adminSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
 });
 
-/* ── Instance method: matchPassword ───────────────────────────────── */
+// Compares a plain-text password against the stored hash
 adminSchema.methods.matchPassword = async function (enteredPassword) {
   try {
     return await bcrypt.compare(enteredPassword, this.password);
@@ -75,7 +65,7 @@ adminSchema.methods.matchPassword = async function (enteredPassword) {
   }
 };
 
-/* ── Instance method: getPublicProfile ────────────────────────────── */
+// Returns the user object without the password field
 adminSchema.methods.getPublicProfile = function () {
   const obj = this.toObject();
   delete obj.password;

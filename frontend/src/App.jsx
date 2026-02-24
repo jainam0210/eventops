@@ -28,10 +28,7 @@ import Navbar from './components/Navbar';
 import './styles/global.css';
 import './styles/App.css';
 
-/* ================================================================
-   HELPERS
-   ================================================================ */
-
+// Returns the home path for a given user role
 const getHomePath = (role) => {
   switch (role) {
     case 'admin':       return '/admin';
@@ -41,16 +38,14 @@ const getHomePath = (role) => {
   }
 };
 
-/* ================================================================
-   ROUTE GUARDS
-   ================================================================ */
-
+// Redirects unauthenticated users to the login page
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
   if (loading) return <div className="loading-screen">Loading...</div>;
   return isAuthenticated ? children : <Navigate to="/login" replace />;
 };
 
+// Redirects already-logged-in users away from public pages like login or register
 const PublicRoute = ({ children }) => {
   const { isAuthenticated, loading, user } = useAuth();
   if (loading) return <div className="loading-screen">Loading...</div>;
@@ -59,6 +54,7 @@ const PublicRoute = ({ children }) => {
     : children;
 };
 
+// Restricts a route to users with a specific role and redirects others to their home
 const RoleRoute = ({ role, children }) => {
   const { isAuthenticated, loading, user } = useAuth();
   if (loading) return <div className="loading-screen">Loading...</div>;
@@ -67,6 +63,7 @@ const RoleRoute = ({ role, children }) => {
   return children;
 };
 
+// Sends the user to their role-specific home page after login
 const DashboardRedirect = () => {
   const { isAuthenticated, loading, user } = useAuth();
   if (loading) return <div className="loading-screen">Loading...</div>;
@@ -74,10 +71,7 @@ const DashboardRedirect = () => {
   return <Navigate to={getHomePath(user?.role)} replace />;
 };
 
-/* ================================================================
-   APP
-   ================================================================ */
-
+// Root component that wraps all providers and defines every client-side route
 function App() {
   return (
     <BrowserRouter>

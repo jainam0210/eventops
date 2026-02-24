@@ -1,11 +1,4 @@
-/**
- * TeamChatPage — Full-page wrapper for TeamChat component
- *
- * Route: /events/:eventId/team-chat
- *
- * Fetches the user's team for the given event, then renders
- * the TeamChat component in a dedicated full-page layout.
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
@@ -14,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import TeamChat from '../components/TeamChat';
 import '../styles/TeamChatPage.css';
 
+// Wrapper page that loads the user's team and event data then renders the TeamChat component
 const TeamChatPage = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
@@ -25,6 +19,7 @@ const TeamChatPage = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    // Fetches the user's team and event details for this event in parallel
     const fetchData = async () => {
       try {
         const [teamRes, eventRes] = await Promise.all([

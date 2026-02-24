@@ -1,17 +1,5 @@
 const mongoose = require('mongoose');
 
-/**
- * Registration Schema Definition
- *
- * Represents a user's registration for an event (normal) or a
- * merchandise purchase.  Each document stores a unique ticketId,
- * a QR code (Base64 data-URL), and the registration status.
- *
- * For merchandise events the `merchandiseSelections` array records
- * the specific item + variant + quantity purchased.
- */
-
-/* ── Merchandise selection sub-schema ───────────────────────────── */
 const merchSelectionSchema = new mongoose.Schema(
   {
     itemName: {
@@ -38,10 +26,9 @@ const merchSelectionSchema = new mongoose.Schema(
   { _id: false }
 );
 
-/* ── Main Registration Schema ───────────────────────────────────── */
 const registrationSchema = new mongoose.Schema(
   {
-    /** UUID v4 ticket identifier – printed on QR code & emails */
+    
     ticketId: {
       type: String,
       required: true,
@@ -61,17 +48,14 @@ const registrationSchema = new mongoose.Schema(
       required: [true, 'Event ID is required'],
     },
 
-    /** QR code stored as a Base64 data-URL string */
+    
     qrCode: {
       type: String,
       default: '',
     },
 
-    /**
-     * Registration status lifecycle:
-     *   Registered → (event happens) → Completed
-     *                                → Cancelled (user or admin cancels)
-     */
+    
+
     status: {
       type: String,
       enum: {
@@ -81,13 +65,13 @@ const registrationSchema = new mongoose.Schema(
       default: 'Registered',
     },
 
-    /** Responses to custom form fields (normal events) */
+    
     formResponses: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
 
-    /** Team event fields */
+    
     teamName: {
       type: String,
       trim: true,
@@ -101,32 +85,30 @@ const registrationSchema = new mongoose.Schema(
       min: 1,
     },
 
-    /** Reference to the Team document (Tier-A team management) */
+    
     teamId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Team',
     },
 
-    /** Items purchased (merchandise events) */
+    
     merchandiseSelections: {
       type: [merchSelectionSchema],
       default: undefined,
     },
 
-    /** Payment receipt image stored as Base64 string (merchandise events) */
+    
     paymentReceipt: {
       type: String,
     },
 
-    /** Payment proof image stored as Base64 string (paid normal events) */
+    
     paymentProof: {
       type: String,
     },
 
-    /**
-     * Payment approval status (merchandise & paid normal events)
-     * Lifecycle:  Pending → Approved | Rejected | Refunded
-     */
+    
+
     paymentStatus: {
       type: String,
       enum: {
@@ -136,7 +118,7 @@ const registrationSchema = new mongoose.Schema(
       default: 'Pending',
     },
 
-    /** Total amount paid */
+    
     totalAmount: {
       type: Number,
       default: 0,
@@ -148,10 +130,8 @@ const registrationSchema = new mongoose.Schema(
   }
 );
 
-/* ── Compound index: one registration per user per event (normal) ── */
 registrationSchema.index({ userId: 1, eventId: 1 });
 
-/* ── Index for quick look-ups by event ──────────────────────────── */
 registrationSchema.index({ eventId: 1 });
 
 const Registration = mongoose.model('Registration', registrationSchema);

@@ -1,10 +1,4 @@
-/**
- * Login Page
- *
- * Used by ALL roles: Participant, Organizer, Admin.
- * Form: Email + Password only — no role selection.
- * After login the user is redirected based on their role.
- */
+
 
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
@@ -12,10 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { authAPI } from '../services/api';
 import '../styles/LoginPage.css';
 
-/* ================================================================
-   HELPERS
-   ================================================================ */
-
+// Returns the dashboard path for a given role after login
 const getRedirectPath = (role) => {
   switch (role) {
     case 'admin':       return '/admin';
@@ -25,10 +16,7 @@ const getRedirectPath = (role) => {
   }
 };
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Login form page that authenticates the user and redirects based on role
 const LoginPage = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -38,6 +26,7 @@ const LoginPage = () => {
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState(null);
 
+  // Updates a single form field and clears its error
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -45,6 +34,7 @@ const LoginPage = () => {
     setAlert(null);
   };
 
+  // Validates email and password fields and returns true if both pass
   const validate = () => {
     const errs = {};
     if (!formData.email) errs.email = 'Email is required';
@@ -55,6 +45,7 @@ const LoginPage = () => {
     return Object.keys(errs).length === 0;
   };
 
+  // Submits login credentials, stores the token, and navigates to the role dashboard
   const handleSubmit = async (e) => {
     e.preventDefault();
     setAlert(null);

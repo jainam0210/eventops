@@ -7,36 +7,13 @@ const { Participant } = require('../utils/userLookup');
 const { generateTicketQR } = require('../utils/qrService');
 const { sendTicketEmail } = require('../utils/emailService');
 
-// =========================================================================
-// registerForEvent  –  POST /api/registrations/:eventId
-// =========================================================================
-
-/**
- * @desc    Register the authenticated user for an event (or purchase merch)
- * @route   POST /api/registrations/:eventId
- * @access  Private – Participant
- *
- * @body    Normal events:
- *            { formResponses: { "Team Name": "Alpha", ... } }
- *          Merchandise events:
- *            { merchandiseSelections: [{ itemName, variant?, quantity }] }
- *
- * Flow:
- *   1. Validate event exists & is still open
- *   2. For normal events – check duplicate registration & capacity
- *   3. For merchandise events – check stock atomically ($inc with filter)
- *   4. Generate UUID ticketId
- *   5. Generate QR code (Base64 data-URL)
- *   6. Create Registration document
- *   7. Increment event registrationCount
- *   8. Send confirmation email (async, non-blocking)
- */
+// Registers the logged-in user for an event, or processes a merchandise order
 const registerForEvent = async (req, res) => {
   try {
     const { eventId } = req.params;
     const userId = req.user._id;
 
-    // ── 1. Fetch event ─────────────────────────────────────────────
+    
     const event = await Event.findById(eventId);
     if (!event) {
       return res.status(404).json({
@@ -45,7 +22,7 @@ const registerForEvent = async (req, res) => {
       });
     }
 
-    // ── 1b. Only allow registration for Published / Ongoing events ──
+    
     if (event.status !== 'Published' && event.status !== 'Ongoing') {
       return res.status(400).json({
         success: false,
@@ -56,7 +33,7 @@ const registerForEvent = async (req, res) => {
       });
     }
 
-    // ── 2. Check registration deadline ─────────────────────────────
+    
     if (event.registrationDeadline && new Date() > new Date(event.registrationDeadline)) {
       return res.status(400).json({
         success: false,
@@ -64,13 +41,13 @@ const registerForEvent = async (req, res) => {
       });
     }
 
-    // ── 3. Type-specific logic ─────────────────────────────────────
+    
     let totalAmount = 0;
     let merchSelectionsToSave;
     let teamDataToSave = {};
 
     if (event.type === 'normal') {
-      // ── 3a. Duplicate check (one registration per user per event) ─
+      
       const existing = await Registration.findOne({
         userId,
         eventId,
@@ -83,7 +60,7 @@ const registerForEvent = async (req, res) => {
         });
       }
 
-      // ── 3a-team. Team event validation ───────────────────────────
+      
       let slotsToDecrement = 1;
       if (event.isTeamEvent) {
         const { teamName, teamMembers } = req.body;
@@ -102,7 +79,7 @@ const registerForEvent = async (req, res) => {
           });
         }
 
-        // teamSize = teamMembers.length (the registering user + other members)
+        
         const teamSize = teamMembers.length;
 
         if (teamSize < event.minTeamSize || teamSize > event.maxTeamSize) {
@@ -120,7 +97,7 @@ const registerForEvent = async (req, res) => {
         };
       }
 
-      // ── 3b. Capacity check ───────────────────────────────────────
+      
       if (
         event.registrationLimit &&
         (event.registrationCount + slotsToDecrement) > event.registrationLimit
@@ -135,7 +112,7 @@ const registerForEvent = async (req, res) => {
 
       totalAmount = event.price || 0;
 
-      // ── 3b-pay. Paid normal events require payment proof ─────────
+      
       if (event.price > 0 && !event.isTeamEvent) {
         const { paymentProof } = req.body;
         if (!paymentProof || typeof paymentProof !== 'string' || !paymentProof.trim()) {
@@ -146,7 +123,7 @@ const registerForEvent = async (req, res) => {
         }
       }
     } else if (event.type === 'merchandise') {
-      // ── 3c. Validate merchandise selections ──────────────────────
+      
       const { merchandiseSelections, paymentReceipt } = req.body;
       if (
         !merchandiseSelections ||
@@ -159,7 +136,7 @@ const registerForEvent = async (req, res) => {
         });
       }
 
-      // ── 3c-pay. Require payment receipt (Base64) ─────────────────
+      
       if (!paymentReceipt || typeof paymentReceipt !== 'string' || !paymentReceipt.trim()) {
         return res.status(400).json({
           success: false,
@@ -167,7 +144,7 @@ const registerForEvent = async (req, res) => {
         });
       }
 
-      // ── 3d. Check purchase limit ─────────────────────────────────
+      
       const totalQty = merchandiseSelections.reduce((s, m) => s + (m.quantity || 1), 0);
       if (event.merchandiseConfig.purchaseLimit && totalQty > event.merchandiseConfig.purchaseLimit) {
         return res.status(400).json({
@@ -176,15 +153,15 @@ const registerForEvent = async (req, res) => {
         });
       }
 
-      // ── 3e. Validate merchandise items (stock checked on approval) ──
-      // Stock is NOT decremented here — it will be decremented
-      // atomically when the organizer approves the payment.
+      
+      
+      
       merchSelectionsToSave = [];
 
       for (const sel of merchandiseSelections) {
         const { itemName, variant, quantity = 1 } = sel;
 
-        // Find the item in the event's config
+        
         const itemConfig = event.merchandiseConfig.items.find(
           (i) => i.name === itemName
         );
@@ -195,7 +172,7 @@ const registerForEvent = async (req, res) => {
           });
         }
 
-        // Validate variant if the item has variants
+        
         if (itemConfig.variants.length > 0 && variant) {
           if (!itemConfig.variants.includes(variant)) {
             return res.status(400).json({
@@ -205,7 +182,7 @@ const registerForEvent = async (req, res) => {
           }
         }
 
-        // Check that stock is available (soft check — atomic decrement on approval)
+        
         if (itemConfig.stock < quantity) {
           return res.status(400).json({
             success: false,
@@ -224,14 +201,14 @@ const registerForEvent = async (req, res) => {
       }
     }
 
-    // ── 4. Generate ticket ID ──────────────────────────────────────
+    
     const ticketId = uuidv4();
 
-    // Is this a paid normal event that needs organizer approval?
+    
     const isPaidNormal = event.type === 'normal' && (event.price || 0) > 0;
     const needsApproval = event.type === 'merchandise' || isPaidNormal;
 
-    // ── 5. Generate QR code (skip if needs approval — generated on payment approval)
+    
     let qrDataUrl = null;
     if (!needsApproval) {
       qrDataUrl = await generateTicketQR({
@@ -241,7 +218,7 @@ const registerForEvent = async (req, res) => {
       });
     }
 
-    // ── 6. Create registration document ────────────────────────────
+    
     const registrationData = {
       ticketId,
       userId,
@@ -250,7 +227,7 @@ const registerForEvent = async (req, res) => {
       totalAmount,
     };
 
-    // Only attach QR for free events
+    
     if (qrDataUrl) {
       registrationData.qrCode = qrDataUrl;
     }
@@ -275,13 +252,13 @@ const registerForEvent = async (req, res) => {
 
     const registration = await Registration.create(registrationData);
 
-    // ── 7. Increment event registrationCount (skip if needs approval — done on approval) ──
+    
     if (!needsApproval) {
-      // For team events, increment by teamSize; otherwise by 1
+      
       const incrementBy = teamDataToSave.teamSize || 1;
 
-      // Also lock the form on first registration for Published events
-      // (Section 10.4 — formLocked triggered on first registration)
+      
+      
       const updateFields = { $inc: { registrationCount: incrementBy } };
       if (event.status === 'Published' && (event.registrationCount || 0) === 0) {
         updateFields.$set = { formLocked: true };
@@ -289,7 +266,7 @@ const registerForEvent = async (req, res) => {
       await Event.findByIdAndUpdate(eventId, updateFields);
     }
 
-    // ── 8. Send confirmation email (skip if needs approval — sent on approval) ──
+    
     if (!needsApproval) {
       const user = await Participant.findById(userId).select('firstName lastName email');
       const eventDateStr = event.startDate
@@ -313,7 +290,7 @@ const registerForEvent = async (req, res) => {
       );
     }
 
-    // ── 9. Respond ─────────────────────────────────────────────────
+    
     const responseMessage =
       event.type === 'merchandise'
         ? 'Order placed! Your payment is pending organizer approval.'
@@ -356,15 +333,7 @@ const registerForEvent = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getMyRegistrations  –  GET /api/registrations/me
-// =========================================================================
-
-/**
- * @desc    Get all registrations for the logged-in user
- * @route   GET /api/registrations/me
- * @access  Private
- */
+// Returns all registrations for the logged-in user with event and team details
 const getMyRegistrations = async (req, res) => {
   try {
     const registrations = await Registration.find({ userId: req.user._id })
@@ -401,15 +370,7 @@ const getMyRegistrations = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getRegistrationById  –  GET /api/registrations/:id
-// =========================================================================
-
-/**
- * @desc    Get a single registration by ID (owner or admin only)
- * @route   GET /api/registrations/:id
- * @access  Private
- */
+// Returns a single registration by id if the requester is the owner or an admin
 const getRegistrationById = async (req, res) => {
   try {
     const registration = await Registration.findById(req.params.id)
@@ -430,7 +391,7 @@ const getRegistrationById = async (req, res) => {
       });
     }
 
-    // Only the owner or an admin can view
+    
     const isOwner = registration.userId._id.toString() === req.user._id.toString();
     const isAdmin = req.user.role === 'admin';
     if (!isOwner && !isAdmin) {
@@ -462,23 +423,7 @@ const getRegistrationById = async (req, res) => {
   }
 };
 
-// =========================================================================
-// cancelRegistration  –  PUT /api/registrations/:id/cancel
-// =========================================================================
-
-/**
- * @desc    Cancel a registration (owner, team leader, or admin)
- * @route   PUT /api/registrations/:id/cancel
- * @access  Private
- *
- * For individual events: owner or admin can cancel.
- * For team events: only the team leader or admin can cancel.
- *   When a team event is cancelled, ALL member registrations are cancelled.
- *
- * Sets status to 'Cancelled' and decrements the event's registrationCount.
- * For paid events: sets paymentStatus to 'Refunded'.
- * For merchandise events, restores stock for each item.
- */
+// Cancels a registration and reverses slot counts; for team events cancels all members
 const cancelRegistration = async (req, res) => {
   try {
     const registration = await Registration.findById(req.params.id);
@@ -500,7 +445,7 @@ const cancelRegistration = async (req, res) => {
     const isOwner = registration.userId.toString() === req.user._id.toString();
     const isAdmin = req.user.role === 'admin';
 
-    // ── Team event cancellation — only leader or admin ──────────────
+    
     if (registration.teamId) {
       const team = await Team.findById(registration.teamId);
       const isLeader = team && team.leaderId.toString() === req.user._id.toString();
@@ -512,7 +457,7 @@ const cancelRegistration = async (req, res) => {
         });
       }
 
-      // Cancel ALL registrations for this team
+      
       const teamRegistrations = await Registration.find({
         teamId: team._id,
         status: { $ne: 'Cancelled' },
@@ -528,7 +473,7 @@ const cancelRegistration = async (req, res) => {
         cancelledCount++;
       }
 
-      // Decrement event counts (only for approved registrations that incremented the count)
+      
       const event = await Event.findById(registration.eventId);
       if (event) {
         event.registrationCount = Math.max(0, (event.registrationCount || 0) - cancelledCount);
@@ -549,7 +494,7 @@ const cancelRegistration = async (req, res) => {
       });
     }
 
-    // ── Individual cancellation ─────────────────────────────────────
+    
     if (!isOwner && !isAdmin) {
       return res.status(403).json({
         success: false,
@@ -557,22 +502,22 @@ const cancelRegistration = async (req, res) => {
       });
     }
 
-    // Update status
+    
     registration.status = 'Cancelled';
-    // For paid events, mark as refunded
+    
     if (registration.paymentStatus === 'Approved' || registration.paymentStatus === 'Pending') {
       registration.paymentStatus = 'Refunded';
     }
     await registration.save();
 
-    // Decrement registrationCount
-    // For merchandise / paid normal events, only decrement if payment was Approved
-    // (Pending orders never incremented the count)
+    
+    
+    
     const needsApproval =
       (registration.merchandiseSelections && registration.merchandiseSelections.length > 0) ||
       registration.paymentProof;
 
-    const wasApproved = registration.paymentStatus === 'Refunded'; // was Approved, now Refunded
+    const wasApproved = registration.paymentStatus === 'Refunded'; 
     const shouldDecrement = !needsApproval || wasApproved;
 
     if (shouldDecrement) {
@@ -582,7 +527,7 @@ const cancelRegistration = async (req, res) => {
       });
     }
 
-    // Restore merchandise stock only if payment was already Approved
+    
     if (
       registration.merchandiseSelections &&
       registration.merchandiseSelections.length > 0 &&
@@ -628,15 +573,7 @@ const cancelRegistration = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getEventRegistrations  –  GET /api/registrations/event/:eventId
-// =========================================================================
-
-/**
- * @desc    Get all registrations for a specific event (organizer-owner or admin)
- * @route   GET /api/registrations/event/:eventId
- * @access  Private – Organizer (event owner) or Admin
- */
+// Returns all registrations for a given event to its organizer or an admin
 const getEventRegistrations = async (req, res) => {
   try {
     const { eventId } = req.params;
@@ -649,7 +586,7 @@ const getEventRegistrations = async (req, res) => {
       });
     }
 
-    // Only event owner or admin
+    
     const isOwner = event.organizerId.toString() === req.user._id.toString();
     const isAdmin = req.user.role === 'admin';
     if (!isOwner && !isAdmin) {

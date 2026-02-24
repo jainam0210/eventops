@@ -1,19 +1,4 @@
-/**
- * Socket.io Event Handlers
- *
- * Modular handler module that wires up all real-time events:
- *   • joinTeamRoom  — join a team's chat room (with membership check)
- *   • sendMessage   — persist + broadcast a chat message
- *   • typing        — broadcast typing indicator
- *   • shareLink     — persist + broadcast a link message
- *   • leaveTeamRoom — leave a team's chat room
- *   • disconnect    — cleanup + broadcast offline status
- *
- * Security:
- *   The socket authentication middleware (in server.js) has already
- *   verified the JWT and attached `socket.user` before this code runs.
- *   Room join is further gated by a DB membership check.
- */
+
 
 const jwt = require('jsonwebtoken');
 const { findUserById, getModelForRole } = require('../utils/userLookup');
@@ -21,20 +6,9 @@ const Team = require('../models/Team');
 const Message = require('../models/Message');
 const Notification = require('../models/Notification');
 
-/* ── Online users tracking: Map<teamId, Map<userId, { socketId, userName }>> */
 const onlineUsersMap = new Map();
 
-/* ──────────────────────────────────────────────────────────────────
-   Socket Authentication Middleware
-   ────────────────────────────────────────────────────────────────── */
-
-/**
- * Verifies the JWT passed via handshake auth and attaches the
- * user document to `socket.user`.
- *
- * Client usage:
- *   const socket = io(URL, { auth: { token: '<JWT>' } });
- */
+// Verifies the JWT from the socket handshake and attaches the user to the socket
 const socketAuthMiddleware = async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
@@ -61,7 +35,7 @@ const socketAuthMiddleware = async (socket, next) => {
       return next(new Error('Authentication error: user not found'));
     }
 
-    // Attach user to the socket instance for downstream handlers
+    
     socket.user = user;
     next();
   } catch (error) {
@@ -75,22 +49,13 @@ const socketAuthMiddleware = async (socket, next) => {
   }
 };
 
-/* ──────────────────────────────────────────────────────────────────
-   Connection Handler
-   ────────────────────────────────────────────────────────────────── */
-
-/**
- * Called once for every authenticated socket connection.
- * Registers event listeners on the individual socket.
- *
- * @param {import('socket.io').Server} io   — the Socket.io server instance
- * @param {import('socket.io').Socket} socket — the connected socket
- */
+// Registers all socket event listeners for one connected client
 const registerHandlers = (io, socket) => {
   const userId = socket.user._id.toString();
   const userName = socket.user.firstName || 'Unknown';
 
-  /* ── Helper: add user to online map ───────────────────────────── */
+  
+  // Adds the current user to the in-memory online users map for a team room
   const addOnlineUser = (teamId) => {
     if (!onlineUsersMap.has(teamId)) {
       onlineUsersMap.set(teamId, new Map());
@@ -102,7 +67,8 @@ const registerHandlers = (io, socket) => {
     });
   };
 
-  /* ── Helper: remove user from online map ──────────────────────── */
+  
+  // Removes the current user from the online map and cleans up the team entry if empty
   const removeOnlineUser = (teamId) => {
     if (onlineUsersMap.has(teamId)) {
       onlineUsersMap.get(teamId).delete(userId);
@@ -112,20 +78,21 @@ const registerHandlers = (io, socket) => {
     }
   };
 
-  /* ── Helper: get online users array for a team ────────────────── */
+  
+  // Returns the list of online users for a team room as an array
   const getOnlineUsers = (teamId) => {
     if (!onlineUsersMap.has(teamId)) return [];
     return Array.from(onlineUsersMap.get(teamId).values());
   };
 
-  /* ── joinTeamRoom ─────────────────────────────────────────────── */
+  
   socket.on('joinTeamRoom', async ({ teamId }) => {
     try {
       if (!teamId) {
         return socket.emit('error', { message: 'teamId is required' });
       }
 
-      // Verify the user is actually a member of this team
+      
       const team = await Team.findOne({
         _id: teamId,
         members: socket.user._id,
@@ -137,19 +104,19 @@ const registerHandlers = (io, socket) => {
         });
       }
 
-      // Track which team room this socket is in
+      
       socket.teamId = teamId;
 
-      // Join the Socket.io room keyed by teamId
+      
       socket.join(teamId);
 
-      // Add to online users
+      
       addOnlineUser(teamId);
 
-      // Broadcast updated online users list
+      
       io.to(teamId).emit('onlineUsers', getOnlineUsers(teamId));
 
-      // Notify others in the room
+      
       socket.to(teamId).emit('userJoined', {
         userId,
         userName,
@@ -161,7 +128,7 @@ const registerHandlers = (io, socket) => {
     }
   });
 
-  /* ── leaveTeamRoom ────────────────────────────────────────────── */
+  
   socket.on('leaveTeamRoom', ({ teamId }) => {
     if (!teamId) return;
     socket.leave(teamId);
@@ -175,7 +142,7 @@ const registerHandlers = (io, socket) => {
     socket.teamId = null;
   });
 
-  /* ── typing ───────────────────────────────────────────────────── */
+  
   socket.on('typing', ({ teamId, isTyping }) => {
     if (!teamId) return;
     socket.to(teamId).emit('userTyping', {
@@ -185,7 +152,7 @@ const registerHandlers = (io, socket) => {
     });
   });
 
-  /* ── sendMessage ──────────────────────────────────────────────── */
+  
   socket.on('sendMessage', async ({ teamId, text }) => {
     try {
       if (!teamId || !text || !text.trim()) {
@@ -194,7 +161,7 @@ const registerHandlers = (io, socket) => {
         });
       }
 
-      // Verify membership
+      
       const team = await Team.findOne({
         _id: teamId,
         members: socket.user._id,
@@ -206,7 +173,7 @@ const registerHandlers = (io, socket) => {
         });
       }
 
-      // Persist to MongoDB
+      
       const message = await Message.create({
         teamId,
         senderId: socket.user._id,
@@ -214,7 +181,7 @@ const registerHandlers = (io, socket) => {
         messageType: 'text',
       });
 
-      // Build the broadcast payload
+      
       const messageData = {
         _id: message._id,
         teamId: message.teamId,
@@ -229,12 +196,12 @@ const registerHandlers = (io, socket) => {
         timestamp: message.timestamp,
       };
 
-      // Broadcast to everyone in the room (including sender)
+      
       io.to(teamId).emit('newMessage', messageData);
 
-      // ── Create notifications for offline / absent members ──────
-      // Wrapped in its own try-catch so notification failures don't
-      // affect message delivery.
+      
+      
+      
       try {
         const teamDoc = await Team.findById(teamId)
           .select('members leaderId eventId name')
@@ -277,7 +244,7 @@ const registerHandlers = (io, socket) => {
     }
   });
 
-  /* ── shareLink ────────────────────────────────────────────────── */
+  
   socket.on('shareLink', async ({ teamId, url, text }) => {
     try {
       if (!teamId || !url || !url.trim()) {
@@ -286,7 +253,7 @@ const registerHandlers = (io, socket) => {
         });
       }
 
-      // Verify membership
+      
       const team = await Team.findOne({
         _id: teamId,
         members: socket.user._id,
@@ -298,7 +265,7 @@ const registerHandlers = (io, socket) => {
         });
       }
 
-      // Persist link message
+      
       const message = await Message.create({
         teamId,
         senderId: socket.user._id,
@@ -329,9 +296,9 @@ const registerHandlers = (io, socket) => {
     }
   });
 
-  /* ── disconnect ───────────────────────────────────────────────── */
+  
   socket.on('disconnect', () => {
-    // Remove from all online user maps
+    
     const teamId = socket.teamId;
     if (teamId) {
       removeOnlineUser(teamId);

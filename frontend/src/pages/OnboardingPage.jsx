@@ -1,22 +1,10 @@
-/**
- * Onboarding Page
- *
- * Two-step flow for new Participants:
- *   Step 1 – Select areas of interest (toggle tags)
- *   Step 2 – Follow organizers (cards with Follow/Unfollow)
- *
- * Access: participant role only.
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usersAPI } from '../services/api';
 import '../styles/OnboardingPage.css';
-
-/* ================================================================
-   CONSTANTS
-   ================================================================ */
 
 const PREDEFINED_INTERESTS = [
   'Competitive Programming',
@@ -37,10 +25,7 @@ const PREDEFINED_INTERESTS = [
   'Entrepreneurship',
 ];
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Post-registration page where new users pick their interests and organizers to follow
 const OnboardingPage = () => {
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
@@ -57,6 +42,7 @@ const OnboardingPage = () => {
     if (step === 2) fetchOrganizers();
   }, [step]);
 
+  // Loads all available organizers to display in the follow step
   const fetchOrganizers = async () => {
     setOrgLoading(true);
     try {
@@ -69,18 +55,21 @@ const OnboardingPage = () => {
     }
   };
 
+  // Adds or removes an interest tag from the current selection
   const toggleInterest = (interest) => {
     setSelectedInterests((prev) =>
       prev.includes(interest) ? prev.filter((i) => i !== interest) : [...prev, interest]
     );
   };
 
+  // Adds or removes an organizer from the followed list
   const toggleFollow = (orgId) => {
     setFollowedIds((prev) =>
       prev.includes(orgId) ? prev.filter((id) => id !== orgId) : [...prev, orgId]
     );
   };
 
+  // Saves the selected interests and followed organizers then redirects to the events page
   const handleSave = async () => {
     setSaving(true);
     setAlert(null);

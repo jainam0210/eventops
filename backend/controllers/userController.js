@@ -1,24 +1,12 @@
 const { getModelForRole, Organizer, Participant } = require('../utils/userLookup');
 const Registration = require('../models/Registration');
 
-// =========================================================================
-// updatePreferences  –  PRIVATE  –  any authenticated user (participant)
-// =========================================================================
-
-/**
- * @desc    Update user's interests and followed organizers
- * @route   PUT /api/users/preferences
- * @access  Private (requires JWT)
- * @body    { interests?: string[], followedOrganizers?: string[] }
- *
- * The frontend sends an array of interest strings and an array of
- * organizer ObjectId strings.  Only the provided fields are updated.
- */
+// Updates the logged-in user's interest tags and followed organizer list
 const updatePreferences = async (req, res) => {
   try {
     const { interests, followedOrganizers } = req.body;
 
-    // Build the update object — only touch fields that were sent
+    
     const update = {};
 
     if (interests !== undefined) {
@@ -39,7 +27,7 @@ const updatePreferences = async (req, res) => {
         });
       }
 
-      // Validate that every ID corresponds to an actual organizer
+      
       if (followedOrganizers.length > 0) {
         const validOrganizers = await Organizer.find({
           _id: { $in: followedOrganizers },
@@ -56,7 +44,7 @@ const updatePreferences = async (req, res) => {
       update.followedOrganizers = followedOrganizers;
     }
 
-    // Nothing to update
+    
     if (Object.keys(update).length === 0) {
       return res.status(400).json({
         success: false,
@@ -66,7 +54,7 @@ const updatePreferences = async (req, res) => {
 
     const Model = getModelForRole(req.user.role);
     const user = await Model.findByIdAndUpdate(req.user._id, update, {
-      new: true, // return the updated document
+      new: true, 
       runValidators: true,
     }).select('-password');
 
@@ -104,23 +92,12 @@ const updatePreferences = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getAllOrganizers  –  PRIVATE  –  any authenticated user
-// =========================================================================
-
-/**
- * @desc    Get all organizer accounts (for the "follow organizers" UI)
- * @route   GET /api/users/organizers
- * @access  Private (requires JWT)
- *
- * Returns only the fields the frontend needs to render organizer cards:
- *   _id, name, email, contact, createdAt
- */
+// Returns a list of all organizer accounts for use in the follow-organizers UI
 const getAllOrganizers = async (req, res) => {
   try {
     const organizers = await Organizer.find()
       .select('_id firstName lastName category description email contactEmail contactNumber createdAt')
-      .sort({ firstName: 1 }); // alphabetical
+      .sort({ firstName: 1 }); 
 
     res.status(200).json({
       success: true,
@@ -137,26 +114,7 @@ const getAllOrganizers = async (req, res) => {
   }
 };
 
-// (exports at the bottom of the file)
-
-// =========================================================================
-// getMyEvents  –  PRIVATE  –  any authenticated user
-// =========================================================================
-
-/**
- * @desc    Get all registrations (with event & organizer details) for the logged-in user
- * @route   GET /api/users/me/events
- * @access  Private (requires JWT)
- *
- * Returns:
- *   - registration._id, ticketId, qrCode, status, totalAmount, createdAt
- *   - event name, type, startDate, endDate, price
- *   - organizer firstName, lastName, email, category
- *
- * The response includes `ticketId` and `qrCode` (Base64 data-URL)
- * so the React frontend can render the QR in the "Participation History"
- * section without an additional API call.
- */
+// Returns all registrations with event and organizer details for the logged-in user
 const getMyEvents = async (req, res) => {
   try {
     const registrations = await Registration.find({ userId: req.user._id })
@@ -186,18 +144,7 @@ const getMyEvents = async (req, res) => {
   }
 };
 
-// =========================================================================
-// updateProfile  –  PRIVATE  –  any authenticated user
-// =========================================================================
-
-/**
- * @desc    Update the current user's profile
- * @route   PUT /api/users/profile
- * @access  Private (requires JWT)
- *
- * Allowed fields: firstName, lastName, contactNumber, collegeName
- * Restricted: email, role (silently ignored)
- */
+// Updates allowed profile fields for the logged-in user
 const updateProfile = async (req, res) => {
   try {
     const { firstName, lastName, contactNumber, collegeName } = req.body;
@@ -266,20 +213,7 @@ const updateProfile = async (req, res) => {
   }
 };
 
-// =========================================================================
-// changePassword  –  PRIVATE  –  any authenticated user
-// =========================================================================
-
-/**
- * @desc    Change the current user's password
- * @route   PUT /api/users/change-password
- * @access  Private (requires JWT)
- *
- * @body    { currentPassword: string, newPassword: string }
- *
- * Requires the old password for verification before setting the new one.
- * The new password is hashed via the User model's pre-save hook.
- */
+// Verifies the current password then sets a new hashed password
 const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -298,7 +232,7 @@ const changePassword = async (req, res) => {
       });
     }
 
-    // Fetch user WITH password (select: false by default)
+    
     const Model = getModelForRole(req.user.role);
     const user = await Model.findById(req.user._id).select('+password');
     if (!user) {
@@ -308,7 +242,7 @@ const changePassword = async (req, res) => {
       });
     }
 
-    // Verify current password
+    
     const isMatch = await user.matchPassword(currentPassword);
     if (!isMatch) {
       return res.status(401).json({
@@ -317,7 +251,7 @@ const changePassword = async (req, res) => {
       });
     }
 
-    // Set new password (will be hashed by pre-save hook)
+    
     user.password = newPassword;
     await user.save();
 
@@ -335,15 +269,7 @@ const changePassword = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getOrganizerById  –  PRIVATE  –  any authenticated user
-// =========================================================================
-
-/**
- * @desc    Get a single organizer account by ID
- * @route   GET /api/users/organizers/:id
- * @access  Private (requires JWT)
- */
+// Returns public profile fields for a single organizer by id
 const getOrganizerById = async (req, res) => {
   try {
     const organizer = await Organizer.findById(req.params.id)
@@ -378,7 +304,6 @@ const getOrganizerById = async (req, res) => {
   }
 };
 
-// ── Re-export everything ─────────────────────────────────────────
 module.exports = {
   updatePreferences,
   getAllOrganizers,

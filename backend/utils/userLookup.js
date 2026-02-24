@@ -2,22 +2,9 @@ const Participant = require('../models/Participant');
 const Organizer = require('../models/Organizer');
 const Admin = require('../models/Admin');
 
-/**
- * Find a user across all three collections by a filter object.
- *
- * Searches in order: Admin → Organizer → Participant.
- * Returns the first match with the model name attached as `role`.
- *
- * @param {Object} filter      – Mongoose query filter (e.g. { email }, { _id })
- * @param {string} selectExtra – Optional select override (e.g. '+password')
- * @returns {Promise<{ user: Document, role: string } | null>}
- *
- * Usage:
- *   const result = await findUserAcross({ email: 'a@b.com' }, '+password');
- *   if (result) { result.user, result.role } // role = 'admin'|'organizer'|'participant'
- */
+// Searches admin, organizer, and participant collections in order and returns the first match
 const findUserAcross = async (filter, selectExtra = '') => {
-  // Search order: Admin first (fewest records), then Organizer, then Participant
+  
   const models = [
     { Model: Admin, role: 'admin' },
     { Model: Organizer, role: 'organizer' },
@@ -34,23 +21,12 @@ const findUserAcross = async (filter, selectExtra = '') => {
   return null;
 };
 
-/**
- * Find a user by ID across all three collections.
- * Convenience wrapper around findUserAcross.
- *
- * @param {string} id          – The _id to search for
- * @param {string} selectExtra – Optional select override
- * @returns {Promise<{ user: Document, role: string } | null>}
- */
+// Finds a user by _id across all three collections
 const findUserById = async (id, selectExtra = '') => {
   return findUserAcross({ _id: id }, selectExtra);
 };
 
-/**
- * Get the correct model for a given role string.
- * @param {string} role – 'admin' | 'organizer' | 'participant'
- * @returns {mongoose.Model}
- */
+// Returns the Mongoose model that corresponds to a given role string
 const getModelForRole = (role) => {
   switch (role) {
     case 'admin':

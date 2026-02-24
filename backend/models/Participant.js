@@ -1,17 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 
-/**
- * Participant Schema Definition
- *
- * Represents participant users (IIIT students & external) in the
- * Event Management System.  Stored in the 'participants' collection.
- *
- * Fields:
- *   firstName, lastName, email, password  — shared across all roles
- *   participantType, collegeName, contactNumber — participant-specific
- *   interests, followedOrganizers — preferences
- */
 const participantSchema = new mongoose.Schema(
   {
     firstName: {
@@ -42,7 +31,7 @@ const participantSchema = new mongoose.Schema(
       select: false,
     },
 
-    /* ── Participant-specific fields ──────────────────────────────── */
+    
     participantType: {
       type: String,
       enum: {
@@ -65,7 +54,7 @@ const participantSchema = new mongoose.Schema(
       ],
     },
 
-    /* ── Preferences ─────────────────────────────────────────────── */
+    
     interests: {
       type: [String],
       default: [],
@@ -84,25 +73,25 @@ const participantSchema = new mongoose.Schema(
   }
 );
 
-/* ── Virtual: name ────────────────────────────────────────────────── */
+// Returns the full name by joining firstName and lastName
 participantSchema.virtual('name').get(function () {
   if (this.lastName) return `${this.firstName} ${this.lastName}`;
   return this.firstName;
 });
 
-/* ── Virtual: role (always returns 'participant') ─────────────────── */
+// Returns the fixed role string for this model
 participantSchema.virtual('role').get(function () {
   return 'participant';
 });
 
-/* ── Pre-save: hash password ──────────────────────────────────────── */
+// Hashes the password before saving if it was changed
 participantSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
 });
 
-/* ── Instance method: matchPassword ───────────────────────────────── */
+// Compares a plain-text password against the stored hash
 participantSchema.methods.matchPassword = async function (enteredPassword) {
   try {
     return await bcrypt.compare(enteredPassword, this.password);
@@ -111,7 +100,7 @@ participantSchema.methods.matchPassword = async function (enteredPassword) {
   }
 };
 
-/* ── Instance method: getPublicProfile ────────────────────────────── */
+// Returns the user object without the password field
 participantSchema.methods.getPublicProfile = function () {
   const obj = this.toObject();
   delete obj.password;

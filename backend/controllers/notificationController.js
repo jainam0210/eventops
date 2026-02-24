@@ -1,17 +1,6 @@
 const Notification = require('../models/Notification');
 
-// =========================================================================
-// getNotifications  –  GET /api/notifications
-// =========================================================================
-
-/**
- * @desc    Get all notifications for the logged-in participant (newest first)
- * @route   GET /api/notifications
- * @access  Private – Participant
- *
- * Query params:
- *   unreadOnly=true  — return only unread notifications
- */
+// Fetches all notifications for the logged-in user, optionally filtered to unread only
 const getNotifications = async (req, res) => {
   try {
     const userId = req.user._id;
@@ -38,15 +27,7 @@ const getNotifications = async (req, res) => {
   }
 };
 
-// =========================================================================
-// markAsRead  –  PUT /api/notifications/:id/read
-// =========================================================================
-
-/**
- * @desc    Mark a single notification as read
- * @route   PUT /api/notifications/:id/read
- * @access  Private – Participant (must own the notification)
- */
+// Marks a single notification as read for the logged-in user
 const markAsRead = async (req, res) => {
   try {
     const notification = await Notification.findOneAndUpdate(
@@ -66,15 +47,7 @@ const markAsRead = async (req, res) => {
   }
 };
 
-// =========================================================================
-// markAllRead  –  PUT /api/notifications/read-all
-// =========================================================================
-
-/**
- * @desc    Mark all notifications as read for the logged-in user
- * @route   PUT /api/notifications/read-all
- * @access  Private – Participant
- */
+// Marks every unread notification as read for the logged-in user
 const markAllRead = async (req, res) => {
   try {
     await Notification.updateMany(
@@ -89,15 +62,7 @@ const markAllRead = async (req, res) => {
   }
 };
 
-// =========================================================================
-// deleteNotification  –  DELETE /api/notifications/:id
-// =========================================================================
-
-/**
- * @desc    Delete a single notification
- * @route   DELETE /api/notifications/:id
- * @access  Private – Participant (must own the notification)
- */
+// Deletes a single notification owned by the logged-in user
 const deleteNotification = async (req, res) => {
   try {
     const notification = await Notification.findOneAndDelete({

@@ -1,45 +1,8 @@
 const mongoose = require('mongoose');
 
-/**
- * Event Schema Definition
- * Represents events in the Event Management System
- *
- * This is a **polymorphic** model – a single collection stores two
- * structurally different event types:
- *
- *   1. "normal"      – Standard events with a custom registration form
- *                       (formSchema stores the dynamic fields).
- *   2. "merchandise" – Merchandise / merch-sale events with items,
- *                       variants, stock, and purchase limits.
- *
- * Common fields apply to both types.  Type-specific sub-documents
- * are validated via a pre-save hook so that:
- *   - normal events MUST have at least one formSchema field
- *   - merchandise events MUST have merchandiseConfig with items
- */
-
-/* ──────────────────────────────────────────────────────────────────
-   Sub-schemas
-   ────────────────────────────────────────────────────────────────── */
-
-/**
- * FormField Schema (for "normal" events)
- * Each object describes one field on the custom registration form.
- *
- * Section 10.4 — Form Builder fields:
- *   name     – internal identifier / label for the field
- *   type     – text | number | dropdown | checkbox | file (maps to fieldType)
- *   required – whether the field is mandatory
- *   options  – choices for dropdown fields
- *   order    – display ordering (lower = first)
- *
- * Example:
- *   { name: "Team Name", label: "Team Name", fieldType: "text", required: true, order: 1 }
- *   { name: "tshirt_size", label: "T-shirt Size", fieldType: "dropdown", options: ["S","M","L"], order: 2 }
- */
 const formFieldSchema = new mongoose.Schema(
   {
-    /** Internal field identifier (Section 10.4 "name") */
+    
     name: {
       type: String,
       trim: true,
@@ -66,7 +29,7 @@ const formFieldSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
-    /** Display order — lower numbers appear first */
+    
     order: {
       type: Number,
       default: 0,
@@ -75,12 +38,6 @@ const formFieldSchema = new mongoose.Schema(
   { _id: false }
 );
 
-/**
- * MerchandiseItem Schema (for "merchandise" events)
- *
- * Example:
- *   { name: "Fest T-Shirt", variants: ["S","M","L","XL"], price: 499, stock: 100 }
- */
 const merchandiseItemSchema = new mongoose.Schema(
   {
     name: {
@@ -106,13 +63,9 @@ const merchandiseItemSchema = new mongoose.Schema(
   { _id: false }
 );
 
-/* ──────────────────────────────────────────────────────────────────
-   Main Event Schema
-   ────────────────────────────────────────────────────────────────── */
-
 const eventSchema = new mongoose.Schema(
   {
-    /* ── Common fields ───────────────────────────────────────────── */
+    
     name: {
       type: String,
       required: [true, 'Event name is required'],
@@ -164,13 +117,8 @@ const eventSchema = new mongoose.Schema(
       min: [0, 'Price cannot be negative'],
     },
 
-    /**
-     * Event lifecycle status (Section 10.4)
-     *
-     * State machine:
-     *   Draft → Published → Ongoing → Completed
-     *                    ↘ Closed (registrations closed, event can still happen)
-     */
+    
+
     status: {
       type: String,
       enum: {
@@ -180,41 +128,35 @@ const eventSchema = new mongoose.Schema(
       default: 'Draft',
     },
 
-    /**
-     * Form lock flag (Section 10.4)
-     * When true, formSchema cannot be edited (auto-locked when a Published event
-     * has registrations > 0).
-     */
+    
+
     formLocked: {
       type: Boolean,
       default: false,
     },
 
-    /**
-     * Manual status override flag.
-     * When true the stored `status` is always returned as-is by
-     * the computedStatus virtual (no date-based auto-transition).
-     */
+    
+
     manualStatusOverride: {
       type: Boolean,
       default: false,
     },
 
-    /** Running count of active registrations – incremented atomically */
+    
     registrationCount: {
       type: Number,
       default: 0,
       min: 0,
     },
 
-    /** Running count of completed teams (team events only) */
+    
     teamsFormed: {
       type: Number,
       default: 0,
       min: 0,
     },
 
-    /* ── Team event settings ─────────────────────────────────────── */
+    
     isTeamEvent: {
       type: Boolean,
       default: false,
@@ -230,13 +172,13 @@ const eventSchema = new mongoose.Schema(
       min: [1, 'Maximum team size must be at least 1'],
     },
 
-    /* ── Normal-event specifics ──────────────────────────────────── */
+    
     formSchema: {
       type: [formFieldSchema],
-      default: undefined, // not set unless type === 'normal'
+      default: undefined, 
     },
 
-    /* ── Merchandise-event specifics ─────────────────────────────── */
+    
     merchandiseConfig: {
       items: {
         type: [merchandiseItemSchema],
@@ -255,32 +197,25 @@ const eventSchema = new mongoose.Schema(
   }
 );
 
-/* ──────────────────────────────────────────────────────────────────
-   Virtual: computedStatus
-   Determines display status based on timestamps and stored status.
-   - Draft / Closed are always respected (manual states).
-   - Published → if now >= startDate → Ongoing
-   - Published/Ongoing → if now >= endDate → Completed
-   ────────────────────────────────────────────────────────────────── */
-
+// Derives the current live status of the event based on stored status and current date
 eventSchema.virtual('computedStatus').get(function () {
   const now = new Date();
   const stored = this.status;
 
-  // If manually overridden, always return stored status as-is
+  
   if (this.manualStatusOverride) return stored;
 
-  // Manual states are always respected
+  
   if (stored === 'Draft' || stored === 'Closed') return stored;
 
-  // If Published and start date has passed → Ongoing
+  
   if (stored === 'Published' && this.startDate && now >= new Date(this.startDate)) {
-    // If end date has also passed → Completed
+    
     if (this.endDate && now >= new Date(this.endDate)) return 'Completed';
     return 'Ongoing';
   }
 
-  // If Ongoing and end date has passed → Completed
+  
   if (stored === 'Ongoing' && this.endDate && now >= new Date(this.endDate)) {
     return 'Completed';
   }
@@ -288,12 +223,9 @@ eventSchema.virtual('computedStatus').get(function () {
   return stored;
 });
 
-/* ──────────────────────────────────────────────────────────────────
-   Pre-save Validation Hook (Mongoose 9 — no `next` parameter)
-   ────────────────────────────────────────────────────────────────── */
-
+// Validates form schema and merchandise config before saving an event document
 eventSchema.pre('save', async function () {
-  // Normal events: formSchema is optional, but if provided validate dropdown fields
+  
   if (this.type === 'normal' && this.formSchema && this.formSchema.length > 0) {
     for (const field of this.formSchema) {
       if (field.fieldType === 'dropdown' && (!field.options || field.options.length === 0)) {
@@ -304,7 +236,7 @@ eventSchema.pre('save', async function () {
     }
   }
 
-  // Merchandise events must have merchandiseConfig with items
+  
   if (this.type === 'merchandise') {
     if (
       !this.merchandiseConfig ||
@@ -317,7 +249,7 @@ eventSchema.pre('save', async function () {
     }
   }
 
-  // Team event validation
+  
   if (this.isTeamEvent) {
     if (!this.minTeamSize || !this.maxTeamSize) {
       throw new Error('Team events must specify minTeamSize and maxTeamSize');
@@ -327,10 +259,6 @@ eventSchema.pre('save', async function () {
     }
   }
 });
-
-/* ──────────────────────────────────────────────────────────────────
-   Indexes for common queries
-   ────────────────────────────────────────────────────────────────── */
 
 eventSchema.index({ type: 1 });
 eventSchema.index({ organizerId: 1 });

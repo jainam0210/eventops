@@ -1,14 +1,4 @@
-/**
- * EventDetails Page (Section 9.4 & 9.5)
- *
- * Features:
- *   - Full event info display (description, organizer, dates)
- *   - "Registration Closed" notice if deadline passed
- *   - Dynamic action button:
- *       Normal:      "Register Now" → calls API → shows QR modal
- *       Merchandise: Size/Variant dropdown + quantity + "Buy Now"
- *   - On success: shows TicketModal with generated QR code
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
@@ -17,10 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import TicketModal from '../components/TicketModal';
 import '../styles/EventDetails.css';
 
-/* ================================================================
-   HELPERS
-   ================================================================ */
-
+// Formats a date string to a long human-readable weekday, month, day, year format
 const formatDate = (dateStr) => {
   if (!dateStr) return 'TBD';
   return new Date(dateStr).toLocaleDateString('en-US', {
@@ -31,6 +18,7 @@ const formatDate = (dateStr) => {
   });
 };
 
+// Formats a date string to a 12-hour time string
 const formatTime = (dateStr) => {
   if (!dateStr) return '';
   return new Date(dateStr).toLocaleTimeString('en-US', {
@@ -39,39 +27,36 @@ const formatTime = (dateStr) => {
   });
 };
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Full event detail page with registration, merchandise ordering, and team management
 const EventDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
 
-  /* ── State ─────────────────────────────────────────────────────── */
+  
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Registration state
+  
   const [registering, setRegistering] = useState(false);
   const [regError, setRegError] = useState(null);
-  const [ticketData, setTicketData] = useState(null); // for QR modal
+  const [ticketData, setTicketData] = useState(null); 
 
-  // Normal event form responses
+  
   const [formResponses, setFormResponses] = useState({});
 
-  // Team event fields
+  
   const [teamName, setTeamName] = useState('');
   const [teamMembers, setTeamMembers] = useState(['']);
 
-  // Merchandise selections
+  
   const [merchSelections, setMerchSelections] = useState([]);
 
-  // Team create/join flow (Tier A)
-  const [teamTab, setTeamTab] = useState('create'); // 'create' | 'join'
-  const [teamData, setTeamData] = useState(null);   // existing team data
+  
+  const [teamTab, setTeamTab] = useState('create'); 
+  const [teamData, setTeamData] = useState(null);   
   const [teamLoading, setTeamLoading] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [newTeamName, setNewTeamName] = useState('');
@@ -79,10 +64,10 @@ const EventDetails = () => {
   const [teamError, setTeamError] = useState(null);
   const [teamActionLoading, setTeamActionLoading] = useState(false);
 
-  // Merchandise payment receipt (Tier A)
-  const [paymentReceipt, setPaymentReceipt] = useState(null); // Base64 data-URL
+  
+  const [paymentReceipt, setPaymentReceipt] = useState(null); 
 
-  /* ── Auto-fill join code from invite link query param ───────────── */
+  
   useEffect(() => {
     const codeFromUrl = searchParams.get('joinCode');
     if (codeFromUrl) {
@@ -91,8 +76,9 @@ const EventDetails = () => {
     }
   }, [searchParams]);
 
-  /* ── Fetch event ───────────────────────────────────────────────── */
+  
   useEffect(() => {
+    // Fetches event data and checks if the user is already registered
     const fetchEvent = async () => {
       try {
         const res = await eventsAPI.getById(id);
@@ -100,7 +86,7 @@ const EventDetails = () => {
           const ev = res.data.data;
           setEvent(ev);
 
-          // Initialize merchandise selections
+          
           if (ev.type === 'merchandise' && ev.merchandiseConfig?.items) {
             setMerchSelections(
               ev.merchandiseConfig.items.map((item) => ({
@@ -120,9 +106,10 @@ const EventDetails = () => {
     fetchEvent();
   }, [id]);
 
-  /* ── Fetch existing team (Tier A — team create/join flow) ──────── */
+  
   useEffect(() => {
     if (!event?.isTeamEvent || user?.role !== 'participant') return;
+    // Checks whether the current user already belongs to a team for this event
     const fetchTeam = async () => {
       setTeamLoading(true);
       try {
@@ -131,7 +118,7 @@ const EventDetails = () => {
           setTeamData(res.data.data);
         }
       } catch {
-        // 404 = not in a team yet — expected
+        
         setTeamData(null);
       } finally {
         setTeamLoading(false);
@@ -140,7 +127,7 @@ const EventDetails = () => {
     fetchTeam();
   }, [event?.isTeamEvent, id, user?.role]);
 
-  /* ── Derived state ─────────────────────────────────────────────── */
+  
   const isDeadlinePassed = event?.registrationDeadline
     ? new Date() > new Date(event.registrationDeadline)
     : false;
@@ -161,7 +148,8 @@ const EventDetails = () => {
     ? `${organizer.firstName || ''}${organizer.lastName ? ' ' + organizer.lastName : ''}`
     : 'Unknown';
 
-  /* ── Handle team creation (Tier A) ──────────────────────────────── */
+  
+  // Creates a new team and shows the join code returned by the server
   const handleCreateTeam = async () => {
     if (!newTeamName.trim()) {
       setTeamError('Team name is required');
@@ -193,7 +181,8 @@ const EventDetails = () => {
     }
   };
 
-  /* ── Handle team join (Tier A) ─────────────────────────────────── */
+  
+  // Joins an existing team by join code and reflects the updated team state
   const handleJoinTeam = async () => {
     if (!joinCode.trim()) {
       setTeamError('Join code is required');
@@ -214,7 +203,8 @@ const EventDetails = () => {
     }
   };
 
-  /* ── Handle payment receipt file (Tier A — Base64) ─────────────── */
+  
+  // Reads the selected image file as a base64 data-URL for the payment receipt field
   const handleReceiptChange = (file) => {
     if (!file) {
       setPaymentReceipt(null);
@@ -227,7 +217,7 @@ const EventDetails = () => {
     }
     const reader = new FileReader();
     reader.onload = () => {
-      setPaymentReceipt(reader.result); // data:<mime>;base64,<data>
+      setPaymentReceipt(reader.result); 
     };
     reader.onerror = () => {
       setRegError(`Failed to read receipt file "${file.name}".`);
@@ -235,15 +225,16 @@ const EventDetails = () => {
     reader.readAsDataURL(file);
   };
 
-  /* ── Handle normal event registration ──────────────────────────── */
+  
+  // Submits a normal event registration with optional form responses and payment proof
   const handleRegisterNormal = async () => {
     setRegistering(true);
     setRegError(null);
 
-    // Build registration payload
+    
     const payload = { formResponses };
 
-    // For paid normal events (non-team), require payment proof
+    
     const isPaidNormal = event.type === 'normal' && (event.price || 0) > 0 && !event.isTeamEvent;
     if (isPaidNormal) {
       if (!paymentReceipt) {
@@ -254,7 +245,7 @@ const EventDetails = () => {
       payload.paymentProof = paymentReceipt;
     }
 
-    // Add team data if team event — use data from Tier A team panel
+    
     if (event.isTeamEvent) {
       if (!teamData) {
         setRegError('Please create or join a team first');
@@ -270,14 +261,14 @@ const EventDetails = () => {
     try {
       const res = await registrationsAPI.register(id, payload);
       if (res.data.success) {
-        // For paid normal events, show pending message instead of ticket
+        
         if (isPaidNormal) {
           setPaymentReceipt(null);
           alert(res.data.message || 'Registration submitted! Your payment proof is pending organizer approval.');
           return;
         }
 
-        // Update local registration count immediately
+        
         const incrementBy = event.isTeamEvent ? (payload.teamMembers?.length || 1) : 1;
         setEvent((prev) => prev ? {
           ...prev,
@@ -296,7 +287,8 @@ const EventDetails = () => {
     }
   };
 
-  /* ── Handle merchandise purchase ───────────────────────────────── */
+  
+  // Submits a merchandise order with selected items, variants, and the payment receipt
   const handleBuyMerch = async () => {
     const selected = merchSelections.filter((s) => s.quantity > 0);
     if (selected.length === 0) {
@@ -310,10 +302,10 @@ const EventDetails = () => {
       if (paymentReceipt) payload.paymentReceipt = paymentReceipt;
       const res = await registrationsAPI.register(id, payload);
       if (res.data.success) {
-        // Stock & registrationCount are updated only after organizer approval,
-        // so we don't update them locally here.
+        
+        
 
-        // Reset merchandise selections to zero quantities
+        
         setMerchSelections((prev) => prev.map((s) => ({ ...s, quantity: 0 })));
         setPaymentReceipt(null);
 
@@ -322,7 +314,7 @@ const EventDetails = () => {
           eventId: event,
         });
 
-        // Show pending approval message
+        
         alert(res.data.message || 'Order placed! Your payment is pending organizer approval.');
       }
     } catch (err) {
@@ -332,7 +324,8 @@ const EventDetails = () => {
     }
   };
 
-  /* ── Merchandise selection helpers ─────────────────────────────── */
+  
+  // Updates the selected variant for a given merchandise item in the cart
   const updateMerchVariant = (index, variant) => {
     setMerchSelections((prev) => {
       const updated = [...prev];
@@ -341,6 +334,7 @@ const EventDetails = () => {
     });
   };
 
+  // Updates the quantity for a given merchandise item in the cart
   const updateMerchQuantity = (index, quantity) => {
     setMerchSelections((prev) => {
       const updated = [...prev];
@@ -351,7 +345,7 @@ const EventDetails = () => {
     });
   };
 
-  /* ── Calculate total ───────────────────────────────────────────── */
+  
   const merchTotal = event?.merchandiseConfig?.items
     ? merchSelections.reduce((sum, sel, i) => {
         const item = event.merchandiseConfig.items[i];
@@ -359,26 +353,22 @@ const EventDetails = () => {
       }, 0)
     : 0;
 
-  /* ── Update form response for normal events ────────────────────── */
+  
+  // Updates a single custom form field response by its label
   const handleFormChange = (label, value) => {
     setFormResponses((prev) => ({ ...prev, [label]: value }));
   };
 
-  /**
-   * Handle file input: convert selected file to Base64 data-URL string
-   * using FileReader.readAsDataURL.
-   *
-   * The Base64 string is stored in formResponses[label] and sent as
-   * part of the JSON payload — no multipart/form-data or multer needed.
-   * This is required for Vercel (read-only filesystem).
-   */
+  
+
+  // Reads an uploaded file as a base64 data-URL and stores it in the form responses
   const handleFileChange = (label, file) => {
     if (!file) {
       setFormResponses((prev) => ({ ...prev, [label]: '' }));
       return;
     }
 
-    // Limit file size to 5 MB
+    
     const MAX_FILE_SIZE = 5 * 1024 * 1024;
     if (file.size > MAX_FILE_SIZE) {
       setRegError(`File "${file.name}" exceeds the 5 MB size limit.`);
@@ -387,7 +377,7 @@ const EventDetails = () => {
 
     const reader = new FileReader();
     reader.onload = () => {
-      // reader.result is "data:<mime>;base64,<data>"
+      
       setFormResponses((prev) => ({
         ...prev,
         [label]: {
@@ -404,13 +394,15 @@ const EventDetails = () => {
     reader.readAsDataURL(file);
   };
 
-  /* ── Team member helpers ───────────────────────────────────────── */
+  
+  // Appends an empty row to the team members list
   const addTeamMember = () => {
     if (teamMembers.length < (event?.maxTeamSize || 10)) {
       setTeamMembers((prev) => [...prev, '']);
     }
   };
 
+  // Updates the name at a given index in the team members list
   const updateTeamMember = (index, value) => {
     setTeamMembers((prev) => {
       const updated = [...prev];
@@ -419,13 +411,14 @@ const EventDetails = () => {
     });
   };
 
+  // Removes a team member row at a given index
   const removeTeamMember = (index) => {
     if (teamMembers.length > 1) {
       setTeamMembers((prev) => prev.filter((_, i) => i !== index));
     }
   };
 
-  /* ── Loading / Error ───────────────────────────────────────────── */
+  
   if (loading) {
     return (
       <div className="event-details__loading">
@@ -445,11 +438,11 @@ const EventDetails = () => {
     );
   }
 
-  /* ── Render ────────────────────────────────────────────────────── */
+  
   return (
     <div className="event-details">
       <div className="event-details__container">
-        {/* Back button */}
+        {}
         <button
           className="event-details__back"
           onClick={() => navigate('/events')}
@@ -459,7 +452,7 @@ const EventDetails = () => {
         </button>
 
         <div className="event-details__grid">
-          {/* ── Left: Event Info ────────────────────────────────── */}
+          {}
           <div className="event-details__info">
             <div className="event-details__card">
               <div className="event-details__header">
@@ -487,7 +480,7 @@ const EventDetails = () => {
                 ))}
               </div>
 
-              {/* Meta info */}
+              {}
               <div className="event-details__meta-grid">
                 {event.startDate && (
                   <div className="event-details__meta-item">
@@ -543,10 +536,10 @@ const EventDetails = () => {
             </div>
           </div>
 
-          {/* ── Right: Action Panel ────────────────────────────── */}
+          {}
           <div className="event-details__action-panel">
             <div className="event-details__card">
-              {/* Status alerts */}
+              {}
               {isDraft && (
                 <div className="alert alert--error" style={{ marginBottom: 16 }}>
                    This event is still a draft — registration is not open yet.
@@ -579,19 +572,19 @@ const EventDetails = () => {
                 </div>
               )}
 
-              {/* ── Normal Event: Registration Form ───────────── */}
+              {}
               {event.type === 'normal' && (
                 <>
                   <h3 className="event-details__action-title"> Register for Event</h3>
 
-                  {/* Team event info badge */}
+                  {}
                   {event.isTeamEvent && (
                     <div className="alert alert--info" style={{ marginBottom: 16 }}>
                        Team Event — Team size: {event.minTeamSize}–{event.maxTeamSize} members.
                     </div>
                   )}
 
-                  {/* ── Team Create / Join Flow (Tier A) ────────── */}
+                  {}
                   {event.isTeamEvent && canRegister && (
                     <div className="team-panel">
                       {teamLoading ? (
@@ -599,7 +592,7 @@ const EventDetails = () => {
                           <div className="spinner spinner--sm" /> Loading team…
                         </div>
                       ) : teamData ? (
-                        /* ── Team already exists ─── */
+                        
                         <>
                         <div className="team-panel__status">
                           <h4 className="team-panel__name"> {teamData.name || teamData.teamName}</h4>
@@ -653,7 +646,7 @@ const EventDetails = () => {
                           </div>
                         </div>
 
-                        {/* ── Link to Team Chat page ─── */}
+                        {}
                         <Link
                           to={`/events/${id}/team-chat`}
                           target="_blank"
@@ -665,7 +658,7 @@ const EventDetails = () => {
                         </Link>
                         </>
                       ) : (
-                        /* ── Create or Join tabs ─── */
+                        
                         <>
                           <div className="team-panel__tabs">
                             <button
@@ -723,7 +716,7 @@ const EventDetails = () => {
                                 </p>
                               </div>
 
-                              {/* Custom registration form fields for team leader */}
+                              {}
                               {event.formSchema?.length > 0 && (
                                 <>
                                   <h4 style={{ color: '#94a3b8', fontSize: '0.85rem', marginTop: 12, marginBottom: 8 }}>
@@ -841,8 +834,8 @@ const EventDetails = () => {
                     </div>
                   )}
 
-                  {/* Show form + register button only for non-team events.
-                      Team events: leader fills form in Create Team panel above. */}
+                  {
+}
                   {event.formSchema?.length > 0 && canRegister && !event.isTeamEvent && (
                     <div className="event-details__form">
                       {event.formSchema.map((field, i) => (
@@ -852,7 +845,7 @@ const EventDetails = () => {
                             {field.required && <span style={{ color: '#e53e3e' }}> *</span>}
                           </label>
 
-                          {/* ── Dropdown ─────────────────────────── */}
+                          {}
                           {field.fieldType === 'dropdown' && (
                             <select
                               className="form-select"
@@ -866,7 +859,7 @@ const EventDetails = () => {
                             </select>
                           )}
 
-                          {/* ── Checkbox ─────────────────────────── */}
+                          {}
                           {field.fieldType === 'checkbox' && (
                             <label className="field-checkbox" style={{ fontWeight: 400 }}>
                               <input
@@ -878,7 +871,7 @@ const EventDetails = () => {
                             </label>
                           )}
 
-                          {/* ── File Upload (Base64 — Vercel safe) ─ */}
+                          {}
                           {field.fieldType === 'file' && (
                             <div className="event-details__file-upload">
                               <input
@@ -896,7 +889,7 @@ const EventDetails = () => {
                             </div>
                           )}
 
-                          {/* ── Text / Number (default) ──────────── */}
+                          {}
                           {!['dropdown', 'checkbox', 'file'].includes(field.fieldType) && (
                             <input
                               type={field.fieldType === 'number' ? 'number' : 'text'}
@@ -917,7 +910,7 @@ const EventDetails = () => {
                     </p>
                   )}
 
-                  {/* ── Payment Proof Upload for paid normal events ── */}
+                  {}
                   {event.price > 0 && !event.isTeamEvent && canRegister && (
                     <div className="payment-receipt">
                       <h4 className="payment-receipt__title">💳 Payment Proof</h4>
@@ -959,7 +952,7 @@ const EventDetails = () => {
                 </>
               )}
 
-              {/* ── Merchandise Event: Item Selection ─────────── */}
+              {}
               {event.type === 'merchandise' && (
                 <>
                   <h3 className="event-details__action-title"> Select Merchandise</h3>
@@ -1016,7 +1009,7 @@ const EventDetails = () => {
 
                   {merchTotal > 0 && (
                     <>
-                      {/* ── Payment Receipt Upload (Tier A) ─────── */}
+                      {}
                       {canRegister && (
                         <div className="payment-receipt">
                           <h4 className="payment-receipt__title"> Payment Receipt</h4>
@@ -1065,7 +1058,7 @@ const EventDetails = () => {
         </div>
       </div>
 
-      {/* ── Ticket Modal ─────────────────────────────────────────── */}
+      {}
       {ticketData && (
         <TicketModal
           registration={ticketData}

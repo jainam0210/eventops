@@ -1,37 +1,29 @@
-/**
- * ManageOrganizers Page
- *
- * Admin-only page to:
- *   1. View all existing organizer accounts in a table
- *   2. Add a new organizer (Name, Category, Description)
- *      → email & password are auto-generated
- *   3. View generated credentials in a modal (shown ONCE)
- *   4. Remove an organizer (with confirmation + cascade delete)
- */
+
 
 import React, { useState, useEffect, useRef } from 'react';
 import { adminAPI } from '../../services/api';
 import '../../styles/ManageOrganizers.css';
 
+// Admin page for creating, managing, and deleting organizer accounts
 const ManageOrganizers = () => {
-  /* ── Organizer list ─────────────────────────────────────────────── */
+  
   const [organizers, setOrganizers] = useState([]);
   const [listLoading, setListLoading] = useState(true);
 
-  /* ── Add form ───────────────────────────────────────────────────── */
+  
   const [form, setForm] = useState({ name: '', category: '', description: '' });
   const [formErrors, setFormErrors] = useState({});
   const [addLoading, setAddLoading] = useState(false);
   const [alert, setAlert] = useState(null);
 
-  /* ── Credential modal ───────────────────────────────────────────── */
-  const [credModal, setCredModal] = useState(null); // { name, email, password }
+  
+  const [credModal, setCredModal] = useState(null); 
 
-  /* ── Reset password ─────────────────────────────────────────────── */
-  const [resetTarget, setResetTarget] = useState(null); // organizer obj
+  
+  const [resetTarget, setResetTarget] = useState(null); 
   const [resetLoading, setResetLoading] = useState(false);
 
-  /* ── Disable / Permanent Delete ──────────────────────────────── */
+  
   const [disableTarget, setDisableTarget] = useState(null);
   const [disableLoading, setDisableLoading] = useState(false);
   const [permDeleteTarget, setPermDeleteTarget] = useState(null);
@@ -39,11 +31,12 @@ const ManageOrganizers = () => {
 
   const nameInputRef = useRef(null);
 
-  /* ── Fetch organizers on mount ──────────────────────────────────── */
+  
   useEffect(() => {
     fetchOrganizers();
   }, []);
 
+  // Loads the full list of organizer accounts from the server
   const fetchOrganizers = async () => {
     try {
       setListLoading(true);
@@ -56,7 +49,8 @@ const ManageOrganizers = () => {
     }
   };
 
-  /* ── Form handlers ──────────────────────────────────────────────── */
+  
+  // Updates a field in the add-organizer form and clears its validation error
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -64,6 +58,7 @@ const ManageOrganizers = () => {
     setAlert(null);
   };
 
+  // Checks that the required organizer name field is filled in
   const validate = () => {
     const errs = {};
     if (!form.name.trim()) errs.name = 'Organization name is required';
@@ -71,6 +66,7 @@ const ManageOrganizers = () => {
     return Object.keys(errs).length === 0;
   };
 
+  // Submits the new organizer form, shows the generated credentials, and refreshes the list
   const handleAdd = async (e) => {
     e.preventDefault();
     setAlert(null);
@@ -85,14 +81,14 @@ const ManageOrganizers = () => {
       const res = await adminAPI.addOrganizer(payload);
 
       if (res.data.success) {
-        // Show credential modal
+        
         setCredModal({
           name: res.data.data.firstName || res.data.data.name,
           email: res.data.credentials.email,
           password: res.data.credentials.password,
         });
 
-        // Reset form and refresh list
+        
         setForm({ name: '', category: '', description: '' });
         fetchOrganizers();
       }
@@ -106,18 +102,21 @@ const ManageOrganizers = () => {
     }
   };
 
-  /* ── Copy to clipboard helper ───────────────────────────────────── */
+  
+  // Copies a piece of text to the clipboard
   const copyToClipboard = (text) => {
     navigator.clipboard.writeText(text).then(() => {
-      // brief visual feedback handled by CSS :active state
+      
     });
   };
 
-  /* ── Reset password handler ─────────────────────────────────────── */
+  
+  // Opens the password reset confirmation modal for the selected organizer
   const handleResetClick = (org) => {
     setResetTarget(org);
   };
 
+  // Resets the organizer's password and shows the new credentials in a modal
   const confirmReset = async () => {
     if (!resetTarget) return;
     setResetLoading(true);
@@ -125,7 +124,7 @@ const ManageOrganizers = () => {
       const res = await adminAPI.resetOrganizerPassword(resetTarget._id);
       if (res.data.success) {
         setAlert({ type: 'success', message: res.data.message });
-        // Show new credentials in the credential modal
+        
         setCredModal({
           name: res.data.data.firstName || resetTarget.firstName || resetTarget.name,
           email: res.data.credentials.email,
@@ -144,7 +143,8 @@ const ManageOrganizers = () => {
     }
   };
 
-  /* ── Disable / Enable handler ───────────────────────────────────── */
+  
+  // Toggles an organizer's account between Active and Disabled states
   const confirmToggleDisable = async () => {
     if (!disableTarget) return;
     setDisableLoading(true);
@@ -163,7 +163,8 @@ const ManageOrganizers = () => {
     }
   };
 
-  /* ── Permanent Delete handler ───────────────────────────────────── */
+  
+  // Permanently removes an organizer account from the system
   const confirmPermDelete = async () => {
     if (!permDeleteTarget) return;
     setPermDeleteLoading(true);
@@ -181,11 +182,11 @@ const ManageOrganizers = () => {
     }
   };
 
-  /* ── Render ─────────────────────────────────────────────────────── */
+  
   return (
     <div className="manage-org">
       <div className="manage-org__content">
-        {/* ── Header ──────────────────────────────────────────────── */}
+        {}
         <div className="manage-org__header">
           <h1 className="manage-org__title"> Manage Clubs & Organizers</h1>
           <p className="manage-org__subtitle">
@@ -193,12 +194,12 @@ const ManageOrganizers = () => {
           </p>
         </div>
 
-        {/* ── Alert ───────────────────────────────────────────────── */}
+        {}
         {alert && (
           <div className={`alert alert--${alert.type}`}>{alert.message}</div>
         )}
 
-        {/* ── Add Organizer Card ──────────────────────────────────── */}
+        {}
         <div className="manage-org__card">
           <h2 className="manage-org__section-title"> Add New Organizer</h2>
           <p className="manage-org__hint">
@@ -261,7 +262,7 @@ const ManageOrganizers = () => {
           </form>
         </div>
 
-        {/* ── Organizers Table Card ────────────────────────────────── */}
+        {}
         <div className="manage-org__card">
           <h2 className="manage-org__section-title">
              Existing Organizers
@@ -345,9 +346,9 @@ const ManageOrganizers = () => {
         </div>
       </div>
 
-      {/* ════════════════════════════════════════════════════════════
-         CREDENTIAL MODAL  –  shown once after organizer creation
-         ════════════════════════════════════════════════════════════ */}
+      {
+
+}
       {credModal && (
         <div className="modal-overlay" onClick={() => setCredModal(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
@@ -444,9 +445,9 @@ const ManageOrganizers = () => {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════════════
-         DISABLE / ENABLE CONFIRMATION DIALOG
-         ════════════════════════════════════════════════════════════ */}
+      {
+
+}
       {disableTarget && (
         <div className="modal-overlay" onClick={() => !disableLoading && setDisableTarget(null)}>
           <div className="modal-box modal-box--danger" onClick={(e) => e.stopPropagation()}>
@@ -468,9 +469,9 @@ const ManageOrganizers = () => {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════════════
-         PERMANENT DELETE CONFIRMATION DIALOG
-         ════════════════════════════════════════════════════════════ */}
+      {
+
+}
       {permDeleteTarget && (
         <div className="modal-overlay" onClick={() => !permDeleteLoading && setPermDeleteTarget(null)}>
           <div className="modal-box modal-box--danger" onClick={(e) => e.stopPropagation()}>

@@ -1,12 +1,4 @@
-/**
- * OrganizerDashboard (Section 10.2)
- *
- * Main landing page for organizers. Features:
- *   1. Event Analytics — summary cards (Revenue, Registrations, Attendance)
- *      fetched from GET /api/organizer/analytics
- *   2. Events Carousel — horizontal scrollable event cards with
- *      Name, Type, Status and a "Manage Event" link
- */
+
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -14,10 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { organizerAPI } from '../../services/api';
 import '../../styles/OrganizerDashboard.css';
 
-/* ================================================================
-   HELPERS
-   ================================================================ */
-
+// Formats a date string to a short month-day-year label
 const formatDate = (dateStr) => {
   if (!dateStr) return 'TBD';
   return new Date(dateStr).toLocaleDateString('en-US', {
@@ -35,10 +24,7 @@ const STATUS_CONFIG = {
   Closed:    { emoji: '', color: '#e53e3e', bg: 'rgba(229,62,62,0.1)' },
 };
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Organizer home page showing all events in a carousel and global analytics summary
 const OrganizerDashboard = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -49,8 +35,9 @@ const OrganizerDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
 
-  /* ── Fetch data ────────────────────────────────────────────────── */
+  
   useEffect(() => {
+    // Loads all organizer events and global analytics in parallel
     const fetchAll = async () => {
       try {
         const [eventsRes, analyticsRes] = await Promise.all([
@@ -69,7 +56,8 @@ const OrganizerDashboard = () => {
     fetchAll();
   }, []);
 
-  /* ── Carousel scroll ───────────────────────────────────────────── */
+  
+  // Scrolls the event carousel left or right by a fixed amount
   const scroll = (direction) => {
     if (!carouselRef.current) return;
     const amount = 340;
@@ -79,7 +67,7 @@ const OrganizerDashboard = () => {
     });
   };
 
-  /* ── Loading ───────────────────────────────────────────────────── */
+  
   if (!user) {
     return (
       <div className="org-dash__loading">
@@ -91,7 +79,7 @@ const OrganizerDashboard = () => {
   return (
     <div className="org-dash">
       <div className="org-dash__container">
-        {/* ── Header ────────────────────────────────────────────── */}
+        {}
         <div className="org-dash__header">
           <div>
             <h1 className="org-dash__title">
@@ -110,7 +98,7 @@ const OrganizerDashboard = () => {
           </button>
         </div>
 
-        {/* ── Analytics Cards ───────────────────────────────────── */}
+        {}
         <div className="org-dash__card">
           <h2 className="org-dash__section-title"> Global Analytics</h2>
 
@@ -155,7 +143,7 @@ const OrganizerDashboard = () => {
             <p className="org-dash__empty-text">No analytics data available.</p>
           )}
 
-          {/* Status breakdown */}
+          {}
           {analytics?.eventsByStatus && Object.keys(analytics.eventsByStatus).length > 0 && (
             <div className="org-dash__status-breakdown">
               <h3 className="org-dash__mini-title">Events by Status</h3>
@@ -177,7 +165,7 @@ const OrganizerDashboard = () => {
           )}
         </div>
 
-        {/* ── Events Carousel ───────────────────────────────────── */}
+        {}
         <div className="org-dash__card">
           <div className="org-dash__carousel-header">
             <h2 className="org-dash__section-title"> Your Events</h2>

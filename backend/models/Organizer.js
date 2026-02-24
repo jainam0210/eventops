@@ -1,17 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 
-/**
- * Organizer Schema Definition
- *
- * Represents organizer accounts (Clubs, Councils, Fest Teams) in the
- * Event Management System.  Stored in the 'organizers' collection.
- *
- * Fields:
- *   firstName, lastName, email, password  — shared across all roles
- *   category, description, contactEmail, contactNumber,
- *   discordWebhookUrl — organizer-specific
- */
 const organizerSchema = new mongoose.Schema(
   {
     firstName: {
@@ -42,7 +31,7 @@ const organizerSchema = new mongoose.Schema(
       select: false,
     },
 
-    /* ── Organizer-specific fields ────────────────────────────────── */
+    
     category: {
       type: String,
       trim: true,
@@ -71,21 +60,16 @@ const organizerSchema = new mongoose.Schema(
       ],
     },
 
-    /**
-     * Discord Webhook URL
-     * Used to auto-post event announcements to a Discord channel
-     * when an event is published.
-     */
+    
+
     discordWebhookUrl: {
       type: String,
       trim: true,
       default: '',
     },
 
-    /**
-     * Account status (Admin-managed)
-     * Only two states: Active or Disabled. No archive.
-     */
+    
+
     accountStatus: {
       type: String,
       enum: {
@@ -102,25 +86,25 @@ const organizerSchema = new mongoose.Schema(
   }
 );
 
-/* ── Virtual: name ────────────────────────────────────────────────── */
+// Returns the full name by joining firstName and lastName
 organizerSchema.virtual('name').get(function () {
   if (this.lastName) return `${this.firstName} ${this.lastName}`;
   return this.firstName;
 });
 
-/* ── Virtual: role (always returns 'organizer') ───────────────────── */
+// Returns the fixed role string for this model
 organizerSchema.virtual('role').get(function () {
   return 'organizer';
 });
 
-/* ── Pre-save: hash password ──────────────────────────────────────── */
+// Hashes the password before saving if it was changed
 organizerSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
 });
 
-/* ── Instance method: matchPassword ───────────────────────────────── */
+// Compares a plain-text password against the stored hash
 organizerSchema.methods.matchPassword = async function (enteredPassword) {
   try {
     return await bcrypt.compare(enteredPassword, this.password);
@@ -129,7 +113,7 @@ organizerSchema.methods.matchPassword = async function (enteredPassword) {
   }
 };
 
-/* ── Instance method: getPublicProfile ────────────────────────────── */
+// Returns the user object without the password field
 organizerSchema.methods.getPublicProfile = function () {
   const obj = this.toObject();
   delete obj.password;

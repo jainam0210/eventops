@@ -1,24 +1,15 @@
-/**
- * Create Event Page  –  Organizer Only
- *
- * Two distinct creation flows based on event type:
- *   1. "Normal" events   → includes a dynamic Form Builder
- *   2. "Merchandise" events → includes Merchandise Config (items, variants, stock)
- */
+
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { eventsAPI } from '../../services/api';
 import '../../styles/CreateEventPage.css';
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Standalone page for creating a new event, with its own form state and submission logic
 const CreateEventPage = () => {
   const navigate = useNavigate();
 
-  /* ── Common form state ─────────────────────────────────────────── */
+  
   const [eventType, setEventType] = useState('normal');
   const [formData, setFormData] = useState({
     name: '',
@@ -28,7 +19,7 @@ const CreateEventPage = () => {
     price: '',
   });
 
-  /* ── Date-Time state (calendar picker + 12hr format) ─────────── */
+  
   const [dateTime, setDateTime] = useState({
     startDate: '',
     startTime: '',
@@ -43,29 +34,28 @@ const CreateEventPage = () => {
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState('');
 
-  /* ── Form Builder state (normal events) ────────────────────────── */
+  
   const [formFields, setFormFields] = useState([]);
 
-  /* ── Merchandise state ─────────────────────────────────────────── */
+  
   const [merchItems, setMerchItems] = useState([
     { name: '', variants: '', price: '', stock: '' },
   ]);
   const [purchaseLimit, setPurchaseLimit] = useState('');
 
-  /* ── Team event state ──────────────────────────────────────────── */
+  
   const [isTeamEvent, setIsTeamEvent] = useState(false);
   const [minTeamSize, setMinTeamSize] = useState('');
   const [maxTeamSize, setMaxTeamSize] = useState('');
 
-  /* ── UI state ──────────────────────────────────────────────────── */
+  
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState(null);
 
-  /* ================================================================
-     HANDLERS – Common
-     ================================================================ */
+  
 
+  // Updates a single text field in the form state and clears its error
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -73,8 +63,9 @@ const CreateEventPage = () => {
     setAlert(null);
   };
 
-  /* ── Date / Time helpers ─────────────────────────────────────── */
+  
 
+  // Combines separate date, time, and AM/PM values into a single ISO string
   const parseDateTimeToISO = (dateStr, timeStr, period) => {
     if (!dateStr || !timeStr) return '';
     const parts = dateStr.split('-');
@@ -89,12 +80,14 @@ const CreateEventPage = () => {
     return isNaN(d.getTime()) ? '' : d.toISOString();
   };
 
+  // Converts a yyyy-mm-dd string to a dd/mm/yyyy display format
   const formatDateDisplay = (dateStr) => {
     if (!dateStr) return '';
     const [yyyy, mm, dd] = dateStr.split('-');
     return `${dd}/${mm}/${yyyy}`;
   };
 
+  // Updates the date/time state when any date-time input changes and clears its error
   const handleDateTimeChange = (e) => {
     const { name, value } = e.target;
     setDateTime((prev) => ({ ...prev, [name]: value }));
@@ -104,6 +97,7 @@ const CreateEventPage = () => {
     setAlert(null);
   };
 
+  // Adds a new tag to the list when the user presses Enter or comma
   const handleAddTag = (e) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
@@ -113,12 +107,12 @@ const CreateEventPage = () => {
     }
   };
 
+  // Removes a tag from the list by its index
   const removeTag = (idx) => setTags((prev) => prev.filter((_, i) => i !== idx));
 
-  /* ================================================================
-     HANDLERS – Form Builder (Normal)
-     ================================================================ */
+  
 
+  // Appends a blank custom form field to the form builder list
   const addFormField = () => {
     setFormFields((prev) => [
       ...prev,
@@ -126,6 +120,7 @@ const CreateEventPage = () => {
     ]);
   };
 
+  // Updates a specific property of a custom form field at the given index
   const updateFormField = (idx, key, value) => {
     setFormFields((prev) => {
       const copy = [...prev];
@@ -134,14 +129,14 @@ const CreateEventPage = () => {
     });
   };
 
+  // Removes a custom form field at the given index
   const removeFormField = (idx) => {
     setFormFields((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  /* ================================================================
-     HANDLERS – Merchandise
-     ================================================================ */
+  
 
+  // Adds a blank merchandise item row to the merch config list
   const addMerchItem = () => {
     setMerchItems((prev) => [
       ...prev,
@@ -149,6 +144,7 @@ const CreateEventPage = () => {
     ]);
   };
 
+  // Updates a specific property of a merch item at the given index
   const updateMerchItem = (idx, key, value) => {
     setMerchItems((prev) => {
       const copy = [...prev];
@@ -157,15 +153,15 @@ const CreateEventPage = () => {
     });
   };
 
+  // Removes a merch item row unless it is the only one remaining
   const removeMerchItem = (idx) => {
     if (merchItems.length <= 1) return;
     setMerchItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  /* ================================================================
-     VALIDATION
-     ================================================================ */
+  
 
+  // Validates all required fields and returns true if the form is ready to submit
   const validate = () => {
     const errs = {};
 
@@ -192,12 +188,12 @@ const CreateEventPage = () => {
       errs.endDate = 'End date must be after start date';
     }
 
-    // Registration deadline must be before event start date
+    
     if (deadlineISO && startISO && new Date(deadlineISO) >= new Date(startISO)) {
       errs.registrationDeadline = 'Registration deadline must be before the event start date';
     }
 
-    // Price is mandatory (0 = free is acceptable)
+    
     if (formData.price === '' || formData.price === undefined || formData.price === null) {
       errs.price = 'Price is required (enter 0 for free events)';
     } else if (Number(formData.price) < 0) {
@@ -209,7 +205,7 @@ const CreateEventPage = () => {
     }
 
     if (eventType === 'normal') {
-      // formSchema is optional — only validate fields that have labels
+      
       for (let i = 0; i < formFields.length; i++) {
         const f = formFields[i];
         if (f.label.trim() && f.fieldType === 'dropdown' && (!f.options || f.options.length === 0)) {
@@ -232,7 +228,7 @@ const CreateEventPage = () => {
       }
     }
 
-    // Team event validation
+    
     if (isTeamEvent) {
       if (!minTeamSize || Number(minTeamSize) < 1) {
         errs.minTeamSize = 'Minimum team size must be at least 1';
@@ -249,10 +245,9 @@ const CreateEventPage = () => {
     return Object.keys(errs).length === 0;
   };
 
-  /* ================================================================
-     SUBMIT
-     ================================================================ */
+  
 
+  // Submits the new event form to create the event and redirects to manage it
   const handleSubmit = async (e) => {
     e.preventDefault();
     setAlert(null);
@@ -281,7 +276,7 @@ const CreateEventPage = () => {
       payload.price = Number(formData.price);
       if (tags.length > 0) payload.tags = tags;
 
-      // Team event fields
+      
       if (isTeamEvent) {
         payload.isTeamEvent = true;
         payload.minTeamSize = Number(minTeamSize);
@@ -329,9 +324,7 @@ const CreateEventPage = () => {
     }
   };
 
-  /* ================================================================
-     RENDER
-     ================================================================ */
+  
 
   return (
     <div className="create-event">
@@ -345,7 +338,7 @@ const CreateEventPage = () => {
           {alert && <div className={`alert alert--${alert.type}`}>{alert.message}</div>}
 
           <form className="form" onSubmit={handleSubmit}>
-            {/* ── Event Type Toggle ─────────────────────────────── */}
+            {}
             <div className="form-group">
               <label className="form-label">Event Type *</label>
               <div className="type-toggle">
@@ -366,7 +359,7 @@ const CreateEventPage = () => {
               </div>
             </div>
 
-            {/* ── Common Fields ──────────────────────────────────── */}
+            {}
             <h2 className="create-event__section-title"> Basic Information</h2>
 
             <div className="form-group">
@@ -548,7 +541,7 @@ const CreateEventPage = () => {
               </div>
             </div>
 
-            {/* Tags */}
+            {}
             <div className="form-group">
               <label className="form-label">Tags</label>
               <div className="tags-input">
@@ -571,7 +564,7 @@ const CreateEventPage = () => {
               <p className="form-help">Press Enter or comma to add a tag</p>
             </div>
 
-            {/* ── Team Event Toggle (for normal events) ────────────── */}
+            {}
             {eventType === 'normal' && (
               <>
                 <h2 className="create-event__section-title"> Team Settings</h2>
@@ -626,7 +619,7 @@ const CreateEventPage = () => {
               </>
             )}
 
-            {/* ── Normal Event: Form Builder ─────────────────────── */}
+            {}
             {eventType === 'normal' && (
               <>
                 <h2 className="create-event__section-title"> Custom Registration Form Builder</h2>
@@ -705,7 +698,7 @@ const CreateEventPage = () => {
               </>
             )}
 
-            {/* ── Merchandise Event: Config ───────────────────────── */}
+            {}
             {eventType === 'merchandise' && (
               <>
                 <h2 className="create-event__section-title"> Merchandise Configuration</h2>
@@ -809,7 +802,7 @@ const CreateEventPage = () => {
               </>
             )}
 
-            {/* ── Submit ─────────────────────────────────────────── */}
+            {}
             <button className="btn-submit" type="submit" disabled={loading}>
               {loading ? (
                 <><span className="spinner" /> Creating Event…</>

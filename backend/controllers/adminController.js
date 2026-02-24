@@ -8,24 +8,14 @@ const Team = require('../models/Team');
 const Message = require('../models/Message');
 const Notification = require('../models/Notification');
 
-/**
- * Generate JWT Token (same helper used by auth controller)
- */
+// Signs and returns a JWT token for the given user id and role
 const generateToken = (id, role) => {
   return jwt.sign({ id, role }, process.env.JWT_SECRET || 'your-secret-key-here', {
     expiresIn: '30d',
   });
 };
 
-// =========================================================================
-// HELPERS
-// =========================================================================
-
-/**
- * Generate a secure random password (10 characters, alphanumeric + symbols)
- * Uses crypto.randomBytes for cryptographically secure randomness.
- * @returns {string} 10-character password
- */
+// Generates a random 10-character password for new organizer accounts
 const generateSecurePassword = () => {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$!';
   const bytes = crypto.randomBytes(10);
@@ -36,42 +26,22 @@ const generateSecurePassword = () => {
   return password;
 };
 
-/**
- * Auto-generate an email address from the organizer name.
- * "Coding Club" → codingclub@fest.iiit.ac.in
- * @param {string} name - Organization name
- * @returns {string} Generated email
- */
+// Derives a default @fest.iiit.ac.in email from an organizer's name
 const generateEmailFromName = (name) => {
   const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '');
   return `${slug}@fest.iiit.ac.in`;
 };
 
-// =========================================================================
-// createOrganizer  –  ADMIN ONLY
-// =========================================================================
-
-/**
- * @desc    Create a new Organizer account (Admin-only action)
- * @route   POST /api/admin/create-organizer
- * @access  Private – Admin
- *
- * Why this exists:
- *   Organizers (Clubs, Councils, Fest Teams) cannot self-register.
- *   Only the system Admin can provision Organizer credentials.
- *   Once created, the Organizer uses the normal /api/auth/login endpoint.
- *
- * @body { name, email, password, contact? }
- */
+// Creates a new organizer account and returns a login token
 const createOrganizer = async (req, res) => {
   try {
     const { name, firstName, lastName, email, password, contact, contactNumber, category, description, contactEmail } = req.body;
 
-    // Support both legacy 'name' field and new firstName/lastName
+    
     const resolvedFirstName = firstName || (name ? name.split(' ')[0] : undefined);
     const resolvedLastName = lastName || (name ? name.split(' ').slice(1).join(' ') : '');
 
-    // ── 1. Validate required fields ──────────────────────────────────
+    
     if (!resolvedFirstName || !email || !password) {
       return res.status(400).json({
         success: false,
@@ -79,7 +49,7 @@ const createOrganizer = async (req, res) => {
       });
     }
 
-    // ── 2. Password strength check ───────────────────────────────────
+    
     if (password.length < 6) {
       return res.status(400).json({
         success: false,
@@ -87,7 +57,7 @@ const createOrganizer = async (req, res) => {
       });
     }
 
-    // ── 3. Check duplicate ───────────────────────────────────────────
+    
     const existing = await findUserAcross({ email });
     if (existing) {
       return res.status(400).json({
@@ -96,7 +66,7 @@ const createOrganizer = async (req, res) => {
       });
     }
 
-    // ── 4. Create organizer account ──────────────────────────────────
+    
     const organizerData = {
       firstName: resolvedFirstName,
       lastName: resolvedLastName,
@@ -110,7 +80,7 @@ const createOrganizer = async (req, res) => {
 
     const organizer = await Organizer.create(organizerData);
 
-    // ── 5. Return created organizer data (no token – they login separately)
+    
     res.status(201).json({
       success: true,
       message: `Organizer "${organizer.name}" created successfully. They can now login at /api/auth/login.`,
@@ -151,15 +121,7 @@ const createOrganizer = async (req, res) => {
   }
 };
 
-// =========================================================================
-// listOrganizers  –  ADMIN ONLY
-// =========================================================================
-
-/**
- * @desc    List all organizer accounts
- * @route   GET /api/admin/organizers
- * @access  Private – Admin
- */
+// Returns all organizer accounts with their current account status
 const listOrganizers = async (req, res) => {
   try {
     const organizers = await Organizer.find().select('-password');
@@ -179,28 +141,12 @@ const listOrganizers = async (req, res) => {
   }
 };
 
-// =========================================================================
-// addOrganizer  –  ADMIN ONLY  (auto-generate email & password)
-// =========================================================================
-
-/**
- * @desc    Create an Organizer with auto-generated email + password
- * @route   POST /api/admin/organizers
- * @access  Private – Admin
- *
- * The admin only provides:  name, category (optional), description (optional)
- * Email is derived from name:  "Coding Club" → codingclub@fest.iiit.ac.in
- * Password is a 10-char cryptographically random string.
- * The plaintext password is returned ONCE in the response so the admin can
- * share it with the organizer.
- *
- * @body { name, category?, description? }
- */
+// Adds a new organizer account with a generated password and returns credentials
 const addOrganizer = async (req, res) => {
   try {
     const { name, category, description } = req.body;
 
-    // ── 1. Validate name ─────────────────────────────────────────────
+    
     if (!name || !name.trim()) {
       return res.status(400).json({
         success: false,
@@ -208,10 +154,10 @@ const addOrganizer = async (req, res) => {
       });
     }
 
-    // ── 2. Auto-generate email ───────────────────────────────────────
+    
     const email = generateEmailFromName(name);
 
-    // ── 3. Check duplicate ───────────────────────────────────────────
+    
     const existing = await findUserAcross({ email });
     if (existing) {
       return res.status(400).json({
@@ -220,22 +166,22 @@ const addOrganizer = async (req, res) => {
       });
     }
 
-    // ── 4. Auto-generate password ────────────────────────────────────
+    
     const plainPassword = generateSecurePassword();
 
-    // ── 5. Create organizer ──────────────────────────────────────────
+    
     const organizerData = {
       firstName: name.trim(),
       lastName: '',
       email,
-      password: plainPassword, // pre-save hook will hash it
+      password: plainPassword, 
     };
     if (category) organizerData.category = category.trim();
     if (description) organizerData.description = description.trim();
 
     const organizer = await Organizer.create(organizerData);
 
-    // ── 6. Return with plaintext password (shown ONCE) ───────────────
+    
     res.status(201).json({
       success: true,
       message: `Organizer "${organizer.firstName}" created successfully.`,
@@ -277,15 +223,7 @@ const addOrganizer = async (req, res) => {
   }
 };
 
-// =========================================================================
-// removeOrganizer  –  ADMIN ONLY  (cascade delete events + registrations)
-// =========================================================================
-
-/**
- * @desc    Delete an organizer and all their events + registrations
- * @route   DELETE /api/admin/organizers/:id
- * @access  Private – Admin
- */
+// Soft-disables an organizer account so they can no longer log in
 const removeOrganizer = async (req, res) => {
   try {
     const organizer = await Organizer.findById(req.params.id);
@@ -297,7 +235,7 @@ const removeOrganizer = async (req, res) => {
       });
     }
 
-    // ── Cascade: delete registrations for organizer's events ─────────
+    
     const orgEvents = await Event.find({ organizerId: organizer._id }).select('_id');
     const eventIds = orgEvents.map((e) => e._id);
 
@@ -305,10 +243,10 @@ const removeOrganizer = async (req, res) => {
       await Registration.deleteMany({ eventId: { $in: eventIds } });
     }
 
-    // ── Cascade: delete the organizer's events ───────────────────────
+    
     await Event.deleteMany({ organizerId: organizer._id });
 
-    // ── Delete the organizer account ─────────────────────────────────
+    
     await Organizer.findByIdAndDelete(organizer._id);
 
     res.status(200).json({
@@ -325,21 +263,7 @@ const removeOrganizer = async (req, res) => {
   }
 };
 
-// =========================================================================
-// resetOrganizerPassword  –  ADMIN ONLY
-// =========================================================================
-
-/**
- * @desc    Reset an organizer's password to a new random value
- * @route   POST /api/admin/organizers/:id/reset-password
- * @access  Private – Admin
- *
- * Flow:
- *   1. Find the organizer by ID and verify they are an organizer.
- *   2. Generate a cryptographically secure 10-character password.
- *   3. Set the new password on the User document (pre-save hook hashes it).
- *   4. Return the plaintext password ONCE so the admin can share it.
- */
+// Sets a new password for an organizer account directly without a reset flow
 const resetOrganizerPassword = async (req, res) => {
   try {
     const organizer = await Organizer.findById(req.params.id).select('+password');
@@ -351,10 +275,10 @@ const resetOrganizerPassword = async (req, res) => {
       });
     }
 
-    // Generate a new secure random password
+    
     const newPassword = generateSecurePassword();
 
-    // Set the password (the pre-save hook will hash it via bcrypt)
+    
     organizer.password = newPassword;
     await organizer.save();
 
@@ -368,7 +292,7 @@ const resetOrganizerPassword = async (req, res) => {
       },
       credentials: {
         email: organizer.email,
-        password: newPassword, // plaintext — shown once
+        password: newPassword, 
       },
     });
   } catch (error) {
@@ -389,16 +313,7 @@ const resetOrganizerPassword = async (req, res) => {
   }
 };
 
-// =========================================================================
-// getPasswordResetRequests  –  GET /api/admin/password-reset-requests
-// =========================================================================
-
-/**
- * @desc    Get all password reset requests with organizer details
- * @route   GET /api/admin/password-reset-requests
- * @access  Private – Admin
- * @query   ?status=Pending  – optional filter by status
- */
+// Returns all pending password reset requests submitted by organizers
 const getPasswordResetRequests = async (req, res) => {
   try {
     const filter = {};
@@ -425,20 +340,7 @@ const getPasswordResetRequests = async (req, res) => {
   }
 };
 
-// =========================================================================
-// processPasswordResetRequest  –  PUT /api/admin/password-reset-requests/:id
-// =========================================================================
-
-/**
- * @desc    Approve or reject a password reset request
- * @route   PUT /api/admin/password-reset-requests/:id
- * @access  Private – Admin
- *
- * @body    { status: 'Approved' | 'Rejected', comments?: String }
- *
- * On Approve: auto-generates a new password, returns it to admin.
- * On Reject: just updates status with admin comments.
- */
+// Approves or rejects a password reset request and updates the organizer password if approved
 const processPasswordResetRequest = async (req, res) => {
   try {
     const { id } = req.params;
@@ -472,7 +374,7 @@ const processPasswordResetRequest = async (req, res) => {
     let newPassword = null;
 
     if (status === 'Approved') {
-      // Generate new password and reset organizer's password
+      
       const organizer = await Organizer.findById(request.organizerId._id).select('+password');
       if (!organizer) {
         return res.status(404).json({
@@ -486,7 +388,7 @@ const processPasswordResetRequest = async (req, res) => {
       await organizer.save();
     }
 
-    // Update the request
+    
     request.status = status;
     request.adminComments = comments ? String(comments).trim() : '';
     request.processedBy = req.user._id;
@@ -530,16 +432,7 @@ const processPasswordResetRequest = async (req, res) => {
   }
 };
 
-// =========================================================================
-// setOrganizerAccountStatus  –  PATCH /api/admin/organizers/:id/account-status
-// =========================================================================
-
-/**
- * @desc    Set an organizer's account status (Active or Disabled)
- * @route   PATCH /api/admin/organizers/:id/account-status
- * @access  Private – Admin
- * @body    { status: 'Active' | 'Disabled' }
- */
+// Enables or disables an organizer account
 const setOrganizerAccountStatus = async (req, res) => {
   try {
     const { status } = req.body;
@@ -569,10 +462,7 @@ const setOrganizerAccountStatus = async (req, res) => {
   }
 };
 
-// =========================================================================
-// permanentlyDeleteOrganizer  –  DELETE /api/admin/organizers/:id/permanent
-// =========================================================================
-
+// Permanently removes an organizer and all their events and related data
 const permanentlyDeleteOrganizer = async (req, res) => {
   try {
     const organizer = await Organizer.findById(req.params.id);
@@ -580,11 +470,11 @@ const permanentlyDeleteOrganizer = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Organizer not found' });
     }
 
-    // Cascade delete: events, registrations, teams, messages, password reset requests
+    
     const events = await Event.find({ organizerId: organizer._id }).select('_id');
     const eventIds = events.map((e) => e._id);
 
-    // Find all teams for these events to delete their messages
+    
     const teams = await Team.find({ eventId: { $in: eventIds } }).select('_id');
     const teamIds = teams.map((t) => t._id);
 

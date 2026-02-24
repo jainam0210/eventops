@@ -1,23 +1,8 @@
-/**
- * Discord Webhook Utility
- *
- * Sends a rich embed to a Discord webhook when an event is published.
- * Used by eventController on create (with status Published) or
- * update (Draft → Published transition).
- *
- * The entire call is wrapped in try-catch so a webhook failure
- * never crashes the primary event operation.
- */
+
 
 const axios = require('axios');
 
-/**
- * Send an event announcement to a Discord webhook as a rich embed.
- *
- * @param {string} webhookUrl  – Full Discord webhook URL
- * @param {Object} event       – Mongoose event document (plain or lean)
- * @param {Object} organizer   – { firstName, email, category }
- */
+// Posts an event announcement embed to a Discord channel via webhook
 const sendDiscordEventEmbed = async (webhookUrl, event, organizer) => {
   if (!webhookUrl) return;
 
@@ -82,7 +67,7 @@ const sendDiscordEventEmbed = async (webhookUrl, event, organizer) => {
             event.description?.length > 300
               ? event.description.slice(0, 300) + '…'
               : event.description || 'No description provided.',
-          color: 0x667eea, // Brand purple
+          color: 0x667eea, 
           fields,
           footer: {
             text: `Published by ${organizer.firstName || 'Organizer'}${organizer.category ? ` • ${organizer.category}` : ''}`,
@@ -95,7 +80,7 @@ const sendDiscordEventEmbed = async (webhookUrl, event, organizer) => {
 
     await axios.post(webhookUrl, payload, { timeout: 5000 });
   } catch (error) {
-    // Non-fatal: log and move on
+    
     console.error(
       `⚠️ Discord webhook failed for event "${event.name}":`,
       error.response?.data || error.message

@@ -1,20 +1,9 @@
-/**
- * Profile Page (Section 9.6)
- *
- * Displays the current user's information and allows:
- *   - Editing personal details (firstName, lastName, contactNumber, collegeName)
- *   - Changing password (currentPassword + newPassword)
- *   - Managing interests & followed organizers (participants only)
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usersAPI } from '../services/api';
 import '../styles/ProfilePage.css';
-
-/* ================================================================
-   CONSTANTS  (same set used on OnboardingPage)
-   ================================================================ */
 
 const PREDEFINED_INTERESTS = [
   'Competitive Programming',
@@ -35,16 +24,13 @@ const PREDEFINED_INTERESTS = [
   'Entrepreneurship',
 ];
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Profile settings page where users can update their info, password, and preferences
 const ProfilePage = () => {
   const { user, updateUser } = useAuth();
 
   const isParticipant = user?.role === 'participant';
 
-  /* ── Profile edit state ─────────────────────────────────────── */
+  
   const [editMode, setEditMode] = useState(false);
   const [profileForm, setProfileForm] = useState({
     firstName: user?.firstName || '',
@@ -54,7 +40,7 @@ const ProfilePage = () => {
   });
   const [profileSaving, setProfileSaving] = useState(false);
 
-  /* ── Password change state ──────────────────────────────────── */
+  
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: '',
     newPassword: '',
@@ -62,7 +48,7 @@ const ProfilePage = () => {
   });
   const [passwordSaving, setPasswordSaving] = useState(false);
 
-  /* ── editable state (participants only) ─────────────────────── */
+  
   const [selectedInterests, setSelectedInterests] = useState(
     user?.interests || []
   );
@@ -76,11 +62,12 @@ const ProfilePage = () => {
   const [saving, setSaving] = useState(false);
   const [alertMsg, setAlertMsg] = useState(null);
 
-  /* ── fetch organizers list on mount (participants) ──────────── */
+  
   useEffect(() => {
     if (isParticipant) fetchOrganizers();
   }, [isParticipant]);
 
+  // Loads the list of all organizers so the user can manage their follow list
   const fetchOrganizers = async () => {
     setOrgLoading(true);
     try {
@@ -93,22 +80,25 @@ const ProfilePage = () => {
     }
   };
 
-  /* ── toggle helpers ─────────────────────────────────────────── */
+  
 
+  // Adds or removes an interest tag from the selected list
   const toggleInterest = (interest) => {
     setSelectedInterests((prev) =>
       prev.includes(interest) ? prev.filter((i) => i !== interest) : [...prev, interest]
     );
   };
 
+  // Adds or removes an organizer from the followed list
   const toggleFollow = (orgId) => {
     setFollowedIds((prev) =>
       prev.includes(orgId) ? prev.filter((id) => id !== orgId) : [...prev, orgId]
     );
   };
 
-  /* ── save profile edits ─────────────────────────────────────── */
+  
 
+  // Submits the updated profile fields and refreshes the stored user data
   const handleProfileSave = async () => {
     setProfileSaving(true);
     setAlertMsg(null);
@@ -127,8 +117,9 @@ const ProfilePage = () => {
     }
   };
 
-  /* ── change password ────────────────────────────────────────── */
+  
 
+  // Validates and submits a password change request to the server
   const handlePasswordChange = async () => {
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
       setAlertMsg({ type: 'error', message: 'New passwords do not match.' });
@@ -155,8 +146,9 @@ const ProfilePage = () => {
     }
   };
 
-  /* ── save preferences ───────────────────────────────────────── */
+  
 
+  // Saves the user's selected interests and followed organizers to the server
   const handleSave = async () => {
     setSaving(true);
     setAlertMsg(null);
@@ -177,7 +169,7 @@ const ProfilePage = () => {
     }
   };
 
-  /* ── render ─────────────────────────────────────────────────── */
+  
 
   if (!user) return null;
 
@@ -190,7 +182,7 @@ const ProfilePage = () => {
           <div className={`alert alert--${alertMsg.type}`}>{alertMsg.message}</div>
         )}
 
-        {/* ── Basic Info / Edit Form ────────────────────────────── */}
+        {}
         <div className="profile__card">
           <div className="profile__card-header">
             <h2 className="profile__section-title"> Account Information</h2>
@@ -323,7 +315,7 @@ const ProfilePage = () => {
           )}
         </div>
 
-        {/* ── Change Password ─────────────────────────────────── */}
+        {}
         <div className="profile__card">
           <h2 className="profile__section-title"> Change Password</h2>
           <div className="profile__password-form">
@@ -380,10 +372,10 @@ const ProfilePage = () => {
           </div>
         </div>
 
-        {/* ── Preferences (participants only) ─────────────────── */}
+        {}
         {isParticipant && (
           <>
-            {/* Interests */}
+            {}
             <div className="profile__card">
               <h2 className="profile__section-title"> My Interests</h2>
               <div className="tag-grid">
@@ -400,7 +392,7 @@ const ProfilePage = () => {
               </div>
             </div>
 
-            {/* Followed Organizers */}
+            {}
             <div className="profile__card">
               <h2 className="profile__section-title"> Followed Organizers</h2>
               {orgLoading ? (
@@ -433,7 +425,7 @@ const ProfilePage = () => {
               )}
             </div>
 
-            {/* Save Button */}
+            {}
             <button className="profile__save-btn" onClick={handleSave} disabled={saving}>
               {saving ? <><span className="spinner" /> Saving…</> : 'Save Preferences'}
             </button>

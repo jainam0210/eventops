@@ -2,13 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { calendarAPI } from '../services/api';
 import '../styles/AddToCalendar.css';
 
-/* ================================================================
-   Helpers
-   ================================================================ */
-
-/**
- * Format a date to Google/Outlook calendar URL date format: YYYYMMDDTHHmmssZ
- */
+// Formats a date string into the compact UTC format needed for calendar URL params
 const toCalDate = (dateStr) => {
   if (!dateStr) return '';
   return new Date(dateStr)
@@ -17,9 +11,7 @@ const toCalDate = (dateStr) => {
     .replace('.000', '');
 };
 
-/**
- * Build Google Calendar "Add to Calendar" URL
- */
+// Builds a Google Calendar deep-link URL pre-filled with event details
 const buildGoogleURL = (event) => {
   const base = 'https://calendar.google.com/calendar/render?action=TEMPLATE';
   const text = encodeURIComponent(event.name || 'Event');
@@ -33,9 +25,7 @@ const buildGoogleURL = (event) => {
   return `${base}&text=${text}&dates=${dates}&details=${details}&location=${location}`;
 };
 
-/**
- * Build Outlook Web "Add to Calendar" URL
- */
+// Builds an Outlook Web deep-link URL pre-filled with event details
 const buildOutlookURL = (event) => {
   const base = 'https://outlook.office.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent';
   const subject = encodeURIComponent(event.name || 'Event');
@@ -52,9 +42,7 @@ const buildOutlookURL = (event) => {
   return `${base}&subject=${subject}&startdt=${startdt}&enddt=${enddt}&body=${body}&location=${location}`;
 };
 
-/**
- * Trigger a blob download in the browser
- */
+// Triggers a file download from a Blob without leaving the page
 const downloadBlob = (blob, filename) => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -66,22 +54,14 @@ const downloadBlob = (blob, filename) => {
   URL.revokeObjectURL(url);
 };
 
-/* ================================================================
-   AddToCalendar Component
-   ================================================================
-   Props:
-     event          – event object (name, startDate, endDate, description, location)
-     registrationId – (optional) for single-event .ics download via backend
-     label          – button label override (default: "Add to Calendar")
-   ================================================================ */
-
+// Dropdown button that lets a user add a single event to Google, Outlook, or a .ics file
 const AddToCalendar = ({ event, registrationId, label = 'Add to Calendar' }) => {
   const [open, setOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
   const menuRef = useRef(null);
 
-  // Close dropdown on outside click
+  
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
@@ -92,6 +72,7 @@ const AddToCalendar = ({ event, registrationId, label = 'Add to Calendar' }) => 
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [open]);
 
+  // Downloads the .ics file for this registration from the server
   const handleDownloadICS = async () => {
     setError('');
     setDownloading(true);
@@ -108,11 +89,13 @@ const AddToCalendar = ({ event, registrationId, label = 'Add to Calendar' }) => 
     }
   };
 
+  // Opens the Google Calendar add-event page in a new tab
   const handleGoogleCalendar = () => {
     window.open(buildGoogleURL(event), '_blank', 'noopener,noreferrer');
     setOpen(false);
   };
 
+  // Opens the Outlook Web add-event page in a new tab
   const handleOutlook = () => {
     window.open(buildOutlookURL(event), '_blank', 'noopener,noreferrer');
     setOpen(false);
@@ -181,17 +164,7 @@ const AddToCalendar = ({ event, registrationId, label = 'Add to Calendar' }) => 
   );
 };
 
-/* ================================================================
-   BatchExportCalendar Component
-   ================================================================
-   Renders a single "Export All to Calendar" button that downloads
-   a combined .ics for all upcoming/active registrations.
-
-   Props:
-     registrations  – array of registration objects (must have _id and eventId)
-     label          – button label override
-   ================================================================ */
-
+// Button that exports all active registrations as a single combined .ics file
 export const BatchExportCalendar = ({ registrations, label = 'Export All to Calendar' }) => {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
@@ -200,6 +173,7 @@ export const BatchExportCalendar = ({ registrations, label = 'Export All to Cale
     (r) => r.status !== 'Cancelled' && r.eventId
   );
 
+  // Requests a combined .ics blob for all active registrations and triggers download
   const handleBatchExport = async () => {
     if (activeRegs.length === 0) return;
     setError('');

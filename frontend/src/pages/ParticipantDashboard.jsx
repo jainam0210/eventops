@@ -1,12 +1,4 @@
-/**
- * ParticipantDashboard Page (Section 9.2)
- *
- * Features:
- *   - Tabs: "Upcoming", "Merchandise Orders", "Past Events"
- *   - Each tab shows relevant TicketCards
- *   - "View Ticket" opens a TicketModal with the QR code
- *   - "Cancel" button for active registrations
- */
+
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -16,34 +8,28 @@ import TicketModal from '../components/TicketModal';
 import AddToCalendar, { BatchExportCalendar } from '../components/AddToCalendar';
 import '../styles/ParticipantDashboard.css';
 
-/* ================================================================
-   TABS CONFIG
-   ================================================================ */
-
 const TABS = [
   { id: 'upcoming', label: 'Upcoming', emoji: '' },
   { id: 'merchandise', label: 'Merchandise', emoji: '' },
   { id: 'past', label: 'Past Events', emoji: '' },
 ];
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Participant dashboard showing registered events with ticket view and cancel actions
 const ParticipantDashboard = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('upcoming');
   const [registrations, setRegistrations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedTicket, setSelectedTicket] = useState(null);
-  const [cancelling, setCancelling] = useState(null); // holds _id being cancelled
+  const [cancelling, setCancelling] = useState(null); 
   const [alert, setAlert] = useState(null);
 
-  /* ── Fetch registrations ───────────────────────────────────────── */
+  
   useEffect(() => {
     fetchRegistrations();
   }, []);
 
+  // Loads the current user's registrations from the server
   const fetchRegistrations = async () => {
     setLoading(true);
     try {
@@ -59,7 +45,8 @@ const ParticipantDashboard = () => {
     }
   };
 
-  /* ── Cancel registration ───────────────────────────────────────── */
+  
+  // Cancels a registration and refreshes the list on success
   const handleCancel = async (regId) => {
     const reg = registrations.find((r) => r._id === regId);
     const isTeam = reg?.teamId;
@@ -71,11 +58,11 @@ const ParticipantDashboard = () => {
     try {
       const res = await registrationsAPI.cancel(regId);
       if (res.data.success) {
-        // For team cancellations, refresh all registrations from server
+        
         if (isTeam) {
           await fetchRegistrations();
         } else {
-          // Update local state for individual cancellation
+          
           setRegistrations((prev) =>
             prev.map((r) =>
               r._id === regId ? { ...r, status: 'Cancelled' } : r
@@ -94,7 +81,7 @@ const ParticipantDashboard = () => {
     }
   };
 
-  /* ── Filter registrations by tab ───────────────────────────────── */
+  
   const now = new Date();
 
   const filtered = useMemo(() => {
@@ -120,7 +107,7 @@ const ParticipantDashboard = () => {
     });
   }, [registrations, activeTab]);
 
-  /* ── Stats ─────────────────────────────────────────────────────── */
+  
   const stats = useMemo(() => {
     const active = registrations.filter((r) => r.status === 'Registered');
     const merch = registrations.filter((r) => r.eventId?.type === 'merchandise');
@@ -135,11 +122,11 @@ const ParticipantDashboard = () => {
     };
   }, [registrations]);
 
-  /* ── Render ────────────────────────────────────────────────────── */
+  
   return (
     <div className="pdash">
       <div className="pdash__container">
-        {/* Header */}
+        {}
         <div className="pdash__header">
           <h1 className="pdash__title">
             My Events
@@ -149,14 +136,14 @@ const ParticipantDashboard = () => {
           </p>
         </div>
 
-        {/* Alert */}
+        {}
         {alert && (
           <div className={`alert alert--${alert.type}`} style={{ marginBottom: 20 }}>
             {alert.message}
           </div>
         )}
 
-        {/* Stats Row */}
+        {}
         <div className="pdash__stats">
           <div className="pdash__stat">
             <span className="pdash__stat-value">{stats.total}</span>
@@ -176,7 +163,7 @@ const ParticipantDashboard = () => {
           </div>
         </div>
 
-        {/* Tabs */}
+        {}
         <div className="pdash__tabs">
           {TABS.map((tab) => (
             <button
@@ -188,7 +175,7 @@ const ParticipantDashboard = () => {
               {tab.label}
             </button>
           ))}
-          {/* Batch calendar export — shown on upcoming/past tabs */}
+          {}
           {(activeTab === 'upcoming' || activeTab === 'past') && filtered.length > 0 && (
             <div style={{ marginLeft: 'auto', alignSelf: 'center' }}>
               <BatchExportCalendar
@@ -199,7 +186,7 @@ const ParticipantDashboard = () => {
           )}
         </div>
 
-        {/* Content */}
+        {}
         <div className="pdash__content">
           {loading ? (
             <div className="pdash__loader">
@@ -228,7 +215,7 @@ const ParticipantDashboard = () => {
                     onViewTicket={(r) => setSelectedTicket(r)}
                     onCancel={cancelling === reg._id ? null : handleCancel}
                   />
-                  {/* Add to Calendar — for normal/team events (not merchandise) */}
+                  {}
                   {activeTab !== 'merchandise' && reg.status !== 'Cancelled' && reg.eventId?.startDate && (
                     <div style={{ marginTop: 8 }}>
                       <AddToCalendar
@@ -245,7 +232,7 @@ const ParticipantDashboard = () => {
         </div>
       </div>
 
-      {/* Ticket Modal */}
+      {}
       {selectedTicket && (
         <TicketModal
           registration={selectedTicket}

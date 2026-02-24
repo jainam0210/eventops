@@ -1,20 +1,11 @@
-/**
- * NotificationsPage
- *
- * Shows all team chat notifications for the logged-in participant.
- * Notifications are grouped by team. Clicking a notification marks it
- * as read and navigates to the team chat for that team/event.
- */
+
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { notificationsAPI } from '../services/api';
 import '../styles/Notifications.css';
 
-/* ================================================================
-   Helpers
-   ================================================================ */
-
+// Converts a date string to a short human-readable relative time label
 const formatRelativeTime = (dateStr) => {
   const now = new Date();
   const then = new Date(dateStr);
@@ -32,10 +23,7 @@ const formatRelativeTime = (dateStr) => {
   return then.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-/* ================================================================
-   Component
-   ================================================================ */
-
+// Page that lists all notifications grouped by team, with mark-read and delete actions
 const NotificationsPage = () => {
   const navigate = useNavigate();
 
@@ -45,7 +33,8 @@ const NotificationsPage = () => {
   const [error, setError]               = useState('');
   const [markingAll, setMarkingAll]     = useState(false);
 
-  /* ── Fetch ─────────────────────────────────────────────────────── */
+  
+  // Fetches all notifications from the server and updates local state
   const fetchNotifications = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -67,9 +56,10 @@ const NotificationsPage = () => {
     fetchNotifications();
   }, [fetchNotifications]);
 
-  /* ── Mark single as read + navigate ───────────────────────────── */
+  
+  // Marks a notification as read and navigates to the related chat if it has an event link
   const handleClick = async (notif) => {
-    // Optimistically mark as read in UI
+    
     if (!notif.read) {
       setNotifications((prev) =>
         prev.map((n) => (n._id === notif._id ? { ...n, read: true } : n))
@@ -78,16 +68,17 @@ const NotificationsPage = () => {
       try {
         await notificationsAPI.markRead(notif._id);
       } catch {
-        // non-critical
+        
       }
     }
-    // Navigate to the team chat
+    
     if (notif.eventId) {
       navigate(`/events/${notif.eventId}/team-chat`);
     }
   };
 
-  /* ── Mark all as read ──────────────────────────────────────────── */
+  
+  // Marks every notification as read in one request and resets the unread counter
   const handleMarkAllRead = async () => {
     setMarkingAll(true);
     try {
@@ -101,7 +92,8 @@ const NotificationsPage = () => {
     }
   };
 
-  /* ── Delete single ─────────────────────────────────────────────── */
+  
+  // Deletes a single notification and removes it from the displayed list
   const handleDelete = async (e, notifId) => {
     e.stopPropagation();
     try {
@@ -114,7 +106,7 @@ const NotificationsPage = () => {
     }
   };
 
-  /* ── Group by teamId ───────────────────────────────────────────── */
+  
   const grouped = notifications.reduce((acc, notif) => {
     const key = notif.teamId || 'unknown';
     if (!acc[key]) {
@@ -132,11 +124,11 @@ const NotificationsPage = () => {
 
   const groups = Object.values(grouped);
 
-  /* ── Render ────────────────────────────────────────────────────── */
+  
   return (
     <div className="notifs__page">
       <div className="notifs__container">
-        {/* Header */}
+        {}
         <div className="notifs__header">
           <div className="notifs__header-left">
             <h1 className="notifs__title">
@@ -159,14 +151,14 @@ const NotificationsPage = () => {
           )}
         </div>
 
-        {/* Error */}
+        {}
         {error && (
           <div className="alert alert--error" style={{ marginBottom: 20 }}>
             {error}
           </div>
         )}
 
-        {/* Body */}
+        {}
         {loading ? (
           <div className="notifs__loader">
             <div className="spinner" /> Loading notifications…
@@ -183,7 +175,7 @@ const NotificationsPage = () => {
           <div className="notifs__groups">
             {groups.map((group) => (
               <div key={group.teamId} className="notifs__group">
-                {/* Group header */}
+                {}
                 <div className="notifs__group-header">
                   <span className="notifs__group-icon">💬</span>
                   <div>
@@ -203,7 +195,7 @@ const NotificationsPage = () => {
                   )}
                 </div>
 
-                {/* Notification items */}
+                {}
                 <ul className="notifs__list">
                   {group.items.map((notif) => (
                     <li
@@ -214,7 +206,7 @@ const NotificationsPage = () => {
                       tabIndex={0}
                       onKeyDown={(e) => e.key === 'Enter' && handleClick(notif)}
                     >
-                      {/* Unread dot */}
+                      {}
                       {!notif.read && <span className="notifs__dot" />}
 
                       <div className="notifs__item-body">

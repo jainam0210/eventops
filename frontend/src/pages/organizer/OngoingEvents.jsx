@@ -1,16 +1,11 @@
-/**
- * OngoingEvents Page (Section 10.1)
- *
- * Displays a filtered list of the organizer's events
- * that have status === 'Ongoing'. Each card links to the
- * ManageEvent page for that event.
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { organizerAPI } from '../../services/api';
 import '../../styles/OngoingEvents.css';
 
+// Lists currently ongoing events for the logged-in organizer with quick links to manage each one
 const OngoingEvents = () => {
   const navigate = useNavigate();
   const [events, setEvents] = useState([]);
@@ -18,6 +13,7 @@ const OngoingEvents = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    // Fetches all events with status Ongoing for the current organizer
     const fetchOngoing = async () => {
       try {
         const res = await organizerAPI.getMyEvents({ status: 'Ongoing' });

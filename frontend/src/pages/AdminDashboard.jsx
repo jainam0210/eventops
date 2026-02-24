@@ -1,23 +1,19 @@
-/**
- * Admin Dashboard
- *
- * Only accessible by users with role "admin".
- * Shows admin profile overview and quick stats.
- * Organizer management is handled in ManageOrganizers page.
- */
+
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { adminAPI } from '../services/api';
 import '../styles/AdminDashboard.css';
 
+// Admin home page showing system stats and quick links to management sections
 const AdminDashboard = () => {
   const { user } = useAuth();
 
-  /* ---- Organizers count ---------------------------------------- */
+  
   const [organizerCount, setOrganizerCount] = useState(0);
 
   useEffect(() => {
+    // Fetches the total number of organizer accounts to display on the dashboard
     const fetchCount = async () => {
       try {
         const res = await adminAPI.listOrganizers();
@@ -32,7 +28,7 @@ const AdminDashboard = () => {
   return (
     <div className="admin">
       <div className="admin__content">
-        {/* Profile Card */}
+        {}
         <div className="admin__card">
           <h1 className="admin__page-title"> Admin Dashboard</h1>
           <p className="admin__page-subtitle">Welcome, {user?.firstName || user?.name}. You have full system access.</p>

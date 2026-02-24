@@ -1,19 +1,4 @@
-/**
- * TeamChat Component (Tier B)
- *
- * Real-time team chat using Socket.io.
- *
- * Props:
- *   - teamId  {string}  The team's ObjectId (used for room + REST fetch)
- *
- * Features:
- *   1. Real-time messaging via Socket.io
- *   2. Message history via REST
- *   3. Typing indicators
- *   4. Online member status
- *   5. Link sharing
- *   6. Auto-scroll to latest message
- */
+
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
@@ -24,30 +9,32 @@ import '../styles/TeamChat.css';
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
+// Real-time team chat component backed by Socket.io with typing indicators and online presence
 const TeamChat = ({ teamId }) => {
   const { user } = useAuth();
 
-  /* ── State ────────────────────────────────────────────────────── */
+  
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  /* ── Typing & online state ────────────────────────────────────── */
-  const [typingUsers, setTypingUsers] = useState([]); // [{ userId, userName }]
-  const [onlineUsers, setOnlineUsers] = useState([]); // [{ userId, userName }]
+  
+  const [typingUsers, setTypingUsers] = useState([]); 
+  const [onlineUsers, setOnlineUsers] = useState([]); 
   const [showLinkInput, setShowLinkInput] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkText, setLinkText] = useState('');
 
-  /* ── Refs ──────────────────────────────────────────────────────── */
+  
   const socketRef = useRef(null);
   const messagesEndRef = useRef(null);
   const chatBodyRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
-  /* ── Auto-scroll to bottom ────────────────────────────────────── */
+  
+  // Scrolls the chat window to show the most recent message
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, []);
@@ -56,7 +43,7 @@ const TeamChat = ({ teamId }) => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  /* ── Socket connection + message history ──────────────────────── */
+  
   useEffect(() => {
     if (!teamId) return;
 
@@ -67,18 +54,18 @@ const TeamChat = ({ teamId }) => {
       return;
     }
 
-    // 1. Create socket connection with JWT auth
+    
     const socket = io(API_BASE_URL, {
       auth: { token },
       transports: ['websocket', 'polling'],
     });
     socketRef.current = socket;
 
-    // 2. Connection events
+    
     socket.on('connect', () => {
       setConnected(true);
       setError(null);
-      // Join the team's room
+      
       socket.emit('joinTeamRoom', { teamId });
     });
 
@@ -92,12 +79,12 @@ const TeamChat = ({ teamId }) => {
       setError('Failed to connect to chat');
     });
 
-    // 3. Listen for incoming messages
+    
     socket.on('newMessage', (messageData) => {
       setMessages((prev) => [...prev, messageData]);
     });
 
-    // 4. Listen for user-joined notifications
+    
     socket.on('userJoined', (data) => {
       setMessages((prev) => [
         ...prev,
@@ -110,7 +97,7 @@ const TeamChat = ({ teamId }) => {
       ]);
     });
 
-    // 5. Listen for user-left notifications
+    
     socket.on('userLeft', (data) => {
       setMessages((prev) => [
         ...prev,
@@ -123,7 +110,7 @@ const TeamChat = ({ teamId }) => {
       ]);
     });
 
-    // 6. Listen for typing indicators
+    
     socket.on('userTyping', ({ userId: typerId, userName: typerName, isTyping }) => {
       setTypingUsers((prev) => {
         if (isTyping) {
@@ -134,18 +121,19 @@ const TeamChat = ({ teamId }) => {
       });
     });
 
-    // 7. Listen for online users list
+    
     socket.on('onlineUsers', (users) => {
       setOnlineUsers(users);
     });
 
-    // 8. Listen for errors
+    
     socket.on('error', (data) => {
       console.error('Socket error:', data.message);
       setError(data.message);
     });
 
-    // 9. Fetch message history via REST
+    
+    // Loads the last 50 messages from the server on first mount
     const fetchHistory = async () => {
       try {
         setLoading(true);
@@ -162,7 +150,7 @@ const TeamChat = ({ teamId }) => {
 
     fetchHistory();
 
-    // 10. Cleanup on unmount
+    
     return () => {
       socket.emit('leaveTeamRoom', { teamId });
       socket.off('connect');
@@ -180,15 +168,16 @@ const TeamChat = ({ teamId }) => {
     };
   }, [teamId]);
 
-  /* ── Typing indicator emit ────────────────────────────────────── */
+  
+  // Emits a typing indicator and auto-clears it after 2 seconds
   const emitTyping = useCallback(() => {
     if (!socketRef.current || !connected) return;
     socketRef.current.emit('typing', { teamId, isTyping: true });
 
-    // Clear previous timeout
+    
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
 
-    // Stop typing after 2 seconds of inactivity
+    
     typingTimeoutRef.current = setTimeout(() => {
       if (socketRef.current && connected) {
         socketRef.current.emit('typing', { teamId, isTyping: false });
@@ -196,7 +185,8 @@ const TeamChat = ({ teamId }) => {
     }, 2000);
   }, [teamId, connected]);
 
-  /* ── Send message ─────────────────────────────────────────────── */
+  
+  // Sends a text message to the team room via the socket
   const handleSend = (e) => {
     e.preventDefault();
     const text = inputText.trim();
@@ -207,7 +197,8 @@ const TeamChat = ({ teamId }) => {
     setInputText('');
   };
 
-  /* ── Share link ───────────────────────────────────────────────── */
+  
+  // Sends a link message with optional display text to the team room
   const handleShareLink = (e) => {
     e.preventDefault();
     const url = linkUrl.trim();
@@ -219,13 +210,13 @@ const TeamChat = ({ teamId }) => {
     setShowLinkInput(false);
   };
 
-  /* ── Input change with typing emit ────────────────────────────── */
+  
   const handleInputChange = (e) => {
     setInputText(e.target.value);
     emitTyping();
   };
 
-  /* ── Format timestamp ─────────────────────────────────────────── */
+  
   const formatTime = (ts) => {
     if (!ts) return '';
     const date = new Date(ts);
@@ -236,7 +227,7 @@ const TeamChat = ({ teamId }) => {
     });
   };
 
-  /* ── Render typing text ───────────────────────────────────────── */
+  
   const typingText = (() => {
     const others = typingUsers.filter((t) => t.userId !== user?._id);
     if (others.length === 0) return null;
@@ -245,10 +236,10 @@ const TeamChat = ({ teamId }) => {
     return `${others.length} people are typing…`;
   })();
 
-  /* ── Render ───────────────────────────────────────────────────── */
+  
   return (
     <div className="team-chat">
-      {/* ── Header ─────────────────────────────────────────────── */}
+      {}
       <div className="team-chat__header">
         <div className="team-chat__header-left">
           <h4 className="team-chat__title">Team Chat</h4>
@@ -267,7 +258,7 @@ const TeamChat = ({ teamId }) => {
         </span>
       </div>
 
-      {/* ── Online members bar ─────────────────────────────────── */}
+      {}
       {onlineUsers.length > 0 && (
         <div className="team-chat__online-bar">
           {onlineUsers.map((u) => (
@@ -283,14 +274,14 @@ const TeamChat = ({ teamId }) => {
         </div>
       )}
 
-      {/* ── Error banner ───────────────────────────────────────── */}
+      {}
       {error && (
         <div className="team-chat__error">
           {error}
         </div>
       )}
 
-      {/* ── Messages body ──────────────────────────────────────── */}
+      {}
       <div className="team-chat__body" ref={chatBodyRef}>
         {loading ? (
           <div className="team-chat__loading">
@@ -350,7 +341,7 @@ const TeamChat = ({ teamId }) => {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* ── Typing indicator ───────────────────────────────────── */}
+      {}
       {typingText && (
         <div className="team-chat__typing">
           <span className="team-chat__typing-dots">
@@ -362,7 +353,7 @@ const TeamChat = ({ teamId }) => {
         </div>
       )}
 
-      {/* ── Link share panel ───────────────────────────────────── */}
+      {}
       {showLinkInput && (
         <form className="team-chat__link-panel" onSubmit={handleShareLink}>
           <input
@@ -399,7 +390,7 @@ const TeamChat = ({ teamId }) => {
         </form>
       )}
 
-      {/* ── Input bar ──────────────────────────────────────────── */}
+      {}
       <form className="team-chat__input-bar" onSubmit={handleSend}>
         <button
           className="team-chat__attach-btn"

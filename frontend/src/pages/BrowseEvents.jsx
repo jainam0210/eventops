@@ -1,22 +1,11 @@
-/**
- * BrowseEvents Page (Section 9.3)
- *
- * Features:
- *   - Search bar with debounced input (300ms)
- *   - Filter sidebar: Event Type checkboxes, Date Range, Club dropdown
- *   - Trending Events carousel at the top
- *   - Event Grid with cards showing Name, Date, Type badge, "View Details"
- */
+
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { eventsAPI, usersAPI } from '../services/api';
 import '../styles/BrowseEvents.css';
 
-/* ================================================================
-   HELPERS
-   ================================================================ */
-
+// Formats a date string to a short month-day-year format
 const formatDate = (dateStr) => {
   if (!dateStr) return 'TBD';
   return new Date(dateStr).toLocaleDateString('en-US', {
@@ -26,38 +15,35 @@ const formatDate = (dateStr) => {
   });
 };
 
-/* ================================================================
-   COMPONENT
-   ================================================================ */
-
+// Searchable, filterable event listing page with trending sidebar and pagination
 const BrowseEvents = () => {
   const navigate = useNavigate();
 
-  /* ── State ─────────────────────────────────────────────────────── */
-  // Search
+  
+  
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  // Filters
-  const [filterType, setFilterType] = useState('');            // '' | 'normal' | 'merchandise'
+  
+  const [filterType, setFilterType] = useState('');            
   const [filterStartDate, setFilterStartDate] = useState('');
   const [filterEndDate, setFilterEndDate] = useState('');
-  const [filterOrganizer, setFilterOrganizer] = useState('');  // organizerId
+  const [filterOrganizer, setFilterOrganizer] = useState('');  
 
-  // Data
+  
   const [events, setEvents] = useState([]);
   const [trending, setTrending] = useState([]);
   const [organizers, setOrganizers] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
 
-  // UI
+  
   const [loading, setLoading] = useState(true);
   const [trendingLoading, setTrendingLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const searchTimerRef = useRef(null);
 
-  /* ── Debounce Search ───────────────────────────────────────────── */
+  
   useEffect(() => {
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     searchTimerRef.current = setTimeout(() => {
@@ -66,7 +52,7 @@ const BrowseEvents = () => {
     return () => clearTimeout(searchTimerRef.current);
   }, [searchInput]);
 
-  /* ── Fetch Trending on mount ───────────────────────────────────── */
+  
   useEffect(() => {
     const fetchTrending = async () => {
       try {
@@ -81,7 +67,7 @@ const BrowseEvents = () => {
     fetchTrending();
   }, []);
 
-  /* ── Fetch organizers for filter dropdown ──────────────────────── */
+  
   useEffect(() => {
     const fetchOrganizers = async () => {
       try {
@@ -94,7 +80,7 @@ const BrowseEvents = () => {
     fetchOrganizers();
   }, []);
 
-  /* ── Fetch events when filters/search/page change ──────────────── */
+  
   const fetchEvents = useCallback(async (page = 1) => {
     setLoading(true);
     try {
@@ -125,7 +111,8 @@ const BrowseEvents = () => {
     fetchEvents(1);
   }, [fetchEvents]);
 
-  /* ── Clear filters ─────────────────────────────────────────────── */
+  
+  // Resets all search and filter fields back to their defaults
   const clearFilters = () => {
     setFilterType('');
     setFilterStartDate('');
@@ -136,10 +123,10 @@ const BrowseEvents = () => {
 
   const hasActiveFilters = filterType || filterStartDate || filterEndDate || filterOrganizer || searchInput;
 
-  /* ── Render ────────────────────────────────────────────────────── */
+  
   return (
     <div className="browse">
-      {/* ── Trending Section ─────────────────────────────────────── */}
+      {}
       <section className="browse__trending">
         <div className="browse__section-container">
           <h2 className="browse__section-title"> Trending Events</h2>
@@ -181,10 +168,10 @@ const BrowseEvents = () => {
         </div>
       </section>
 
-      {/* ── Main Content ─────────────────────────────────────────── */}
+      {}
       <div className="browse__main">
         <div className="browse__section-container browse__layout">
-          {/* ── Filter Sidebar ───────────────────────────────────── */}
+          {}
           <aside className={`browse__sidebar ${sidebarOpen ? 'browse__sidebar--open' : ''}`}>
             <div className="browse__sidebar-header">
               <h3 className="browse__sidebar-title">Filters</h3>
@@ -195,7 +182,7 @@ const BrowseEvents = () => {
               )}
             </div>
 
-            {/* Type filter */}
+            {}
             <div className="filter-group">
               <label className="filter-group__label">Event Type</label>
               <div className="filter-group__options">
@@ -232,7 +219,7 @@ const BrowseEvents = () => {
               </div>
             </div>
 
-            {/* Date filter */}
+            {}
             <div className="filter-group">
               <label className="filter-group__label">Date Range</label>
               <div className="filter-group__dates">
@@ -253,7 +240,7 @@ const BrowseEvents = () => {
               </div>
             </div>
 
-            {/* Club/Organizer filter */}
+            {}
             <div className="filter-group">
               <label className="filter-group__label">Club / Organizer</label>
               <select
@@ -271,7 +258,7 @@ const BrowseEvents = () => {
               </select>
             </div>
 
-            {/* Mobile close */}
+            {}
             <button
               className="browse__sidebar-close"
               onClick={() => setSidebarOpen(false)}
@@ -281,9 +268,9 @@ const BrowseEvents = () => {
             </button>
           </aside>
 
-          {/* ── Events Content ───────────────────────────────────── */}
+          {}
           <div className="browse__content">
-            {/* Search Bar */}
+            {}
             <div className="browse__search-bar">
               <div className="browse__search-input-wrapper">
                 <span className="browse__search-icon"></span>
@@ -313,7 +300,7 @@ const BrowseEvents = () => {
               </button>
             </div>
 
-            {/* Results info */}
+            {}
             <div className="browse__results-info">
               <span>{pagination.total} event{pagination.total !== 1 ? 's' : ''} found</span>
               {hasActiveFilters && (
@@ -323,7 +310,7 @@ const BrowseEvents = () => {
               )}
             </div>
 
-            {/* Event Grid */}
+            {}
             {loading ? (
               <div className="browse__loader">
                 <div className="spinner" /> Loading events…
@@ -386,7 +373,7 @@ const BrowseEvents = () => {
                   ))}
                 </div>
 
-                {/* Pagination */}
+                {}
                 {pagination.pages > 1 && (
                   <div className="browse__pagination">
                     <button
