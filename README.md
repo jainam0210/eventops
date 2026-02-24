@@ -1,3 +1,7 @@
+Name- Jainam Modi
+Roll no- 2024101057
+Github ID- jainam0210
+
 # Event Management System
 
 This repository contains a full-stack Event Management System (MERN-style) composed of a Node/Express backend and a React frontend. The system supports public and private events, team registrations, paid events with payment-proof approval, real-time team chat, QR-based tickets, and organizer/admin workflows.

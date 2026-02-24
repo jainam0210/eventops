@@ -12,11 +12,11 @@ const TicketModal = ({ registration, onClose }) => {
   const eventName = typeof event === 'object' ? event.name : 'Event';
   const eventDate = event.startDate
     ? new Date(event.startDate).toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      })
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    })
     : 'Date TBD';
 
   return (
@@ -66,6 +66,12 @@ const TicketModal = ({ registration, onClose }) => {
               <span className="ticket-modal__value">₹{registration.totalAmount}</span>
             </div>
           )}
+          {((event.type === 'merchandise') || (event.type === 'normal' && (event.price || 0) > 0)) && event.upiId && (
+            <div className="ticket-modal__detail-row">
+              <span className="ticket-modal__label">UPI ID</span>
+              <span className="ticket-modal__value" style={{ fontWeight: 600, color: '#276749' }}>{event.upiId}</span>
+            </div>
+          )}
           {registration.merchandiseSelections?.length > 0 && (
             <div className="ticket-modal__merch">
               <span className="ticket-modal__label">Items</span>
@@ -82,7 +88,7 @@ const TicketModal = ({ registration, onClose }) => {
 
         <p className="ticket-modal__hint">Show this QR code at the venue for entry</p>
 
-        {}
+        { }
         {registration._id && typeof event === 'object' && event.startDate && (
           <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center' }}>
             <AddToCalendar

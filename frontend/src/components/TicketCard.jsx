@@ -12,14 +12,14 @@ const TicketCard = ({ registration, onViewTicket, onCancel }) => {
   const eventName = typeof event === 'object' ? event.name : 'Unknown Event';
   const eventType = event.type || 'normal';
   const status = registration.status || 'Registered';
-  const team = registration.teamId; 
+  const team = registration.teamId;
 
   const startDate = event.startDate
     ? new Date(event.startDate).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      })
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    })
     : 'TBD';
 
   const organizer = event.organizerId;
@@ -30,14 +30,14 @@ const TicketCard = ({ registration, onViewTicket, onCancel }) => {
   const isCancelled = status === 'Cancelled';
   const isCompleted = status === 'Completed';
 
-  
+
   const isTeamEvent = !!team;
   const isTeamLeader = isTeamEvent && team.leaderId &&
     (team.leaderId === user?._id || team.leaderId?._id === user?._id);
   const canCancel = !isCancelled && !isCompleted && onCancel &&
     (!isTeamEvent || isTeamLeader);
 
-  
+
   const isPaidNormal = eventType === 'normal' && (event.price || 0) > 0;
 
   return (
@@ -69,7 +69,7 @@ const TicketCard = ({ registration, onViewTicket, onCancel }) => {
         </div>
       )}
 
-      {}
+      { }
       {team && typeof team === 'object' && (
         <div className="ticket-card__team-detail" style={{ marginTop: 8, padding: '10px 12px', background: '#ebf8ff', borderRadius: 8, fontSize: 13 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -105,7 +105,7 @@ const TicketCard = ({ registration, onViewTicket, onCancel }) => {
         </div>
       )}
 
-      {}
+      { }
       {(eventType === 'merchandise' || isPaidNormal) && registration.paymentStatus && (
         <div className="ticket-card__payment-status" style={{ marginTop: 8 }}>
           <span
@@ -130,12 +130,19 @@ const TicketCard = ({ registration, onViewTicket, onCancel }) => {
         </div>
       )}
 
+      {(eventType === 'merchandise' || isPaidNormal) && event.upiId && (
+        <div className="ticket-card__upi-info" style={{ marginTop: 8, padding: '6px 10px', background: '#f0fff4', borderRadius: 8, fontSize: 13 }}>
+          <span style={{ fontWeight: 600, color: '#276749' }}>💳 UPI ID:</span>{' '}
+          <span style={{ fontWeight: 500, color: '#2d3748' }}>{event.upiId}</span>
+        </div>
+      )}
+
       {registration.totalAmount > 0 && (
         <p className="ticket-card__amount">Total: ₹{registration.totalAmount}</p>
       )}
 
       <div className="ticket-card__actions">
-        {}
+        { }
         {event._id && (
           <Link
             to={`/events/${event._id}`}
@@ -151,10 +158,10 @@ const TicketCard = ({ registration, onViewTicket, onCancel }) => {
           onClick={() => onViewTicket(registration)}
           type="button"
         >
-           View Ticket
+          View Ticket
         </button>
 
-        {}
+        { }
         {isTeamEvent && event._id && !isCancelled && (
           <Link
             to={`/events/${event._id}/team-chat`}
