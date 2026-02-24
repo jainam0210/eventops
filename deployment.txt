@@ -1,0 +1,2 @@
+Frontend (Vercel): https://jainamfest.vercel.app
+Backend (Render): https://dass-assignment-1-backend-n3t1.onrender.com

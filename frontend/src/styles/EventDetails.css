@@ -391,6 +391,9 @@
   margin-bottom: 16px;
 }
 .payment-receipt__title { font-size: 14px; font-weight: 700; color: #5d4037; margin: 0 0 4px 0; }
+.payment-receipt__upi { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin: 6px 0 10px; background: #fff3e0; border: 1px solid #ffb74d; border-radius: 6px; }
+.payment-receipt__upi-label { font-size: 12px; color: #795548; white-space: nowrap; }
+.payment-receipt__upi-id { font-size: 14px; color: #e65100; font-family: monospace; letter-spacing: 0.03em; word-break: break-all; }
 .payment-receipt__hint { font-size: 12px; color: #795548; margin: 0 0 10px 0; }
 
 /* Responsive */

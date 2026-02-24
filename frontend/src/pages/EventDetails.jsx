@@ -914,6 +914,12 @@ const EventDetails = () => {
                   {event.price > 0 && !event.isTeamEvent && canRegister && (
                     <div className="payment-receipt">
                       <h4 className="payment-receipt__title">💳 Payment Proof</h4>
+                      {event.upiId && (
+                        <div className="payment-receipt__upi">
+                          <span className="payment-receipt__upi-label">Pay to UPI ID:</span>
+                          <strong className="payment-receipt__upi-id">{event.upiId}</strong>
+                        </div>
+                      )}
                       <p className="payment-receipt__hint">
                         Upload a screenshot/photo of your payment (UPI, bank transfer, etc.).
                         Your registration will be approved after the organizer verifies the payment.
@@ -1013,6 +1019,12 @@ const EventDetails = () => {
                       {canRegister && (
                         <div className="payment-receipt">
                           <h4 className="payment-receipt__title"> Payment Receipt</h4>
+                          {event.upiId && (
+                            <div className="payment-receipt__upi">
+                              <span className="payment-receipt__upi-label">Pay to UPI ID:</span>
+                              <strong className="payment-receipt__upi-id">{event.upiId}</strong>
+                            </div>
+                          )}
                           <p className="payment-receipt__hint">
                             Upload a screenshot/photo of your payment (UPI, bank transfer, etc.)
                           </p>

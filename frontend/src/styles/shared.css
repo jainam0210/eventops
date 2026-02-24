@@ -102,6 +102,12 @@
   color: #333;
 }
 
+.form-label--optional {
+  font-size: 12px;
+  font-weight: 400;
+  color: #888;
+}
+
 .form-input {
   padding: 10px 12px;
   font-size: 15px;

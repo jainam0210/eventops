@@ -19,6 +19,7 @@ const createEvent = async (req, res) => {
       registrationLimit,
       tags,
       price,
+      upiId,
       formSchema,
       merchandiseConfig,
       isTeamEvent,
@@ -167,6 +168,7 @@ const createEvent = async (req, res) => {
     if (registrationLimit !== undefined) eventData.registrationLimit = registrationLimit;
     if (tags) eventData.tags = tags;
     eventData.price = Number(price);
+    if (upiId && upiId.trim()) eventData.upiId = upiId.trim();
 
     
     if (isTeamEvent) {
@@ -529,7 +531,7 @@ const updateEvent = async (req, res) => {
 
     if (currentStatus === 'Published') {
       
-      const allowedPublishedFields = ['description', 'registrationDeadline', 'registrationLimit', 'status'];
+      const allowedPublishedFields = ['description', 'registrationDeadline', 'registrationLimit', 'status', 'upiId'];
 
       
       const regCount = await Registration.countDocuments({ eventId: event._id, status: { $ne: 'Cancelled' } });

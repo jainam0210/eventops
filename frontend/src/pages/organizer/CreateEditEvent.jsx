@@ -29,6 +29,7 @@ const CreateEditEvent = () => {
     eligibility: '',
     registrationLimit: '',
     price: '',
+    upiId: '',
   });
 
   
@@ -106,6 +107,7 @@ const CreateEditEvent = () => {
           eligibility: (ev.eligibility || []).join(', '),
           registrationLimit: ev.registrationLimit != null ? String(ev.registrationLimit) : '',
           price: ev.price != null ? String(ev.price) : '',
+          upiId: ev.upiId || '',
         });
 
         const start = isoToLocal(ev.startDate);
@@ -426,6 +428,7 @@ const CreateEditEvent = () => {
       if (endISO)      payload.endDate = endISO;
       if (formData.registrationLimit) payload.registrationLimit = Number(formData.registrationLimit);
       payload.price = Number(formData.price);
+      payload.upiId = formData.upiId ? formData.upiId.trim() : '';
       if (tags.length > 0) payload.tags = tags;
 
       if (isTeamEvent) {
@@ -751,6 +754,23 @@ const CreateEditEvent = () => {
                 />
                 {errors.price && <span className="form-error">{errors.price}</span>}
               </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="upiId">UPI ID <span className="form-label--optional">(optional)</span></label>
+                <input
+                  className="form-input"
+                  type="text"
+                  id="upiId"
+                  name="upiId"
+                  placeholder="e.g. orgname@upi"
+                  value={formData.upiId}
+                  onChange={handleChange}
+                  disabled={isFieldDisabled('upiId') || loading}
+                />
+                <p className="form-help">Participants will see this when paying</p>
+              </div>
+            </div>
+
+            <div className="form-row">
               <div className="form-group">
                 <label className="form-label" htmlFor="eligibility">Eligibility</label>
                 <input

@@ -117,6 +117,13 @@ const eventSchema = new mongoose.Schema(
       min: [0, 'Price cannot be negative'],
     },
 
+    // UPI ID that participants should pay to for paid events
+    upiId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+
     
 
     status: {
