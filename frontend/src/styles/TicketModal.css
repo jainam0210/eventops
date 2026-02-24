@@ -1,0 +1,175 @@
+/* TicketModal.css */
+
+.ticket-modal__overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+  padding: 20px;
+  animation: fadeIn 0.2s ease;
+}
+
+.ticket-modal {
+  background: white;
+  border-radius: 6px;
+  padding: 36px;
+  width: 100%;
+  max-width: 420px;
+  position: relative;
+  border: 1px solid #ddd;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: fadeIn 0.2s ease;
+}
+
+.ticket-modal__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: #f0f0f0;
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+}
+.ticket-modal__close:hover { background: #ddd; color: #222; }
+
+/* Header */
+.ticket-modal__header { text-align: center; margin-bottom: 24px; }
+
+.ticket-modal__title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 4px;
+}
+
+.ticket-modal__event-name {
+  font-size: 16px;
+  color: #444;
+  font-weight: 600;
+}
+
+/* QR Code */
+.ticket-modal__qr-container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+
+.ticket-modal__qr-image {
+  width: 220px;
+  height: 220px;
+  border-radius: 4px;
+  border: 1px solid #ddd;
+  padding: 8px;
+  background: white;
+}
+
+.ticket-modal__qr-placeholder {
+  width: 220px;
+  height: 220px;
+  border-radius: 4px;
+  border: 2px dashed #ccc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #999;
+  font-size: 14px;
+}
+
+/* Details */
+.ticket-modal__details {
+  background: #f5f5f5;
+  border-radius: 4px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.ticket-modal__detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #eee;
+}
+.ticket-modal__detail-row:last-child { border-bottom: none; }
+
+.ticket-modal__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.ticket-modal__value { font-size: 14px; color: #222; font-weight: 500; }
+
+.ticket-modal__value--mono {
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+  background: #eee;
+  padding: 4px 8px;
+  border-radius: 4px;
+  word-break: break-all;
+  max-width: 200px;
+  text-align: right;
+}
+
+/* Status Badge */
+.ticket-modal__status {
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.ticket-modal__status--registered { background: #e8f5e9; color: #2e7d32; }
+.ticket-modal__status--completed { background: #e3f2fd; color: #1565c0; }
+.ticket-modal__status--cancelled { background: #ffeaea; color: #c62828; }
+
+/* Merchandise List */
+.ticket-modal__merch {
+  padding-top: 8px;
+  border-top: 1px solid #eee;
+  margin-top: 4px;
+}
+
+.ticket-modal__merch-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+.ticket-modal__merch-list li {
+  font-size: 13px;
+  color: #444;
+  padding: 4px 0;
+  padding-left: 16px;
+  position: relative;
+}
+
+.ticket-modal__merch-list li::before {
+  content: '-';
+  position: absolute;
+  left: 4px;
+  color: #444;
+}
+
+/* Hint */
+.ticket-modal__hint {
+  text-align: center;
+  font-size: 12px;
+  color: #999;
+  font-style: italic;
+}

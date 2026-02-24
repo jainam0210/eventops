@@ -21,7 +21,7 @@ const path = require('path');
 // Load .env from backend root
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 
-const User = require('../models/User');
+const User = require('../models/Admin');
 
 const ADMIN_EMAIL = 'admin@felicity.iiit.ac.in';
 const ADMIN_PASSWORD = 'adminpassword';
@@ -49,10 +49,9 @@ const seedAdmin = async () => {
     } else {
       // Password is hashed automatically by the pre-save hook in User model
       const admin = await User.create({
-        name: ADMIN_NAME,
+        firstName: ADMIN_NAME,
         email: ADMIN_EMAIL,
         password: ADMIN_PASSWORD,
-        role: 'admin',
       });
 
       console.log('✅ Admin account created successfully!');

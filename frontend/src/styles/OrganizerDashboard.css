@@ -1,0 +1,343 @@
+/* ================================================================
+   OrganizerDashboard.css
+   ================================================================ */
+
+@import './shared.css';
+
+.org-dash {
+  min-height: calc(100vh - 60px);
+  background: #f9f9f9;
+  padding: 30px 20px;
+}
+
+.org-dash__container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+/* -- Header ----------------------------------------------------- */
+
+.org-dash__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.org-dash__title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 6px;
+}
+
+.org-dash__subtitle {
+  font-size: 15px;
+  color: #666;
+}
+
+.org-dash__create-btn {
+  white-space: nowrap;
+}
+
+/* -- Card ------------------------------------------------------- */
+
+.org-dash__card {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 28px;
+  margin-bottom: 24px;
+}
+
+.org-dash__section-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 16px;
+}
+
+/* -- Analytics Grid --------------------------------------------- */
+
+.org-dash__analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+}
+
+.org-dash__stat-card {
+  border-radius: 6px;
+  padding: 20px;
+  color: white;
+}
+
+.org-dash__stat-card--purple {
+  background: #5c6bc0;
+}
+
+.org-dash__stat-card--orange {
+  background: #ef6c00;
+}
+
+.org-dash__stat-card--green {
+  background: #2e7d32;
+}
+
+.org-dash__stat-card--blue {
+  background: #1565c0;
+}
+
+.org-dash__stat-card--red {
+  background: #c62828;
+}
+
+.org-dash__stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.org-dash__stat-label {
+  font-size: 13px;
+  opacity: 0.9;
+  font-weight: 500;
+}
+
+/* -- Status Breakdown ------------------------------------------- */
+
+.org-dash__status-breakdown {
+  margin-top: 20px;
+}
+
+.org-dash__mini-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #444;
+  margin-bottom: 8px;
+}
+
+.org-dash__status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.org-dash__status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* -- Carousel --------------------------------------------------- */
+
+.org-dash__carousel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.org-dash__carousel-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.org-dash__carousel-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  background: white;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #444;
+}
+
+.org-dash__carousel-btn:hover {
+  border-color: #888;
+  background: #f5f5f5;
+}
+
+.org-dash__carousel {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 8px 4px 12px;
+}
+
+.org-dash__carousel::-webkit-scrollbar {
+  height: 4px;
+}
+
+.org-dash__carousel::-webkit-scrollbar-track {
+  background: #eee;
+}
+
+.org-dash__carousel::-webkit-scrollbar-thumb {
+  background: #bbb;
+  border-radius: 2px;
+}
+
+/* -- Event Card (carousel item) --------------------------------- */
+
+.org-dash__event-card {
+  flex: 0 0 290px;
+  scroll-snap-align: start;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.org-dash__event-card:hover {
+  border-color: #999;
+}
+
+.org-dash__event-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.org-dash__event-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.org-dash__event-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #222;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-dash__event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: #666;
+}
+
+.org-dash__manage-btn {
+  margin-top: auto;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #444;
+  background: #f0f0f0;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.org-dash__manage-btn:hover {
+  background: #444;
+  color: white;
+  border-color: #444;
+}
+
+/* -- Loading / Empty -------------------------------------------- */
+
+.org-dash__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 50px 0;
+  color: #666;
+  font-size: 15px;
+  min-height: calc(100vh - 60px);
+  background: #f9f9f9;
+}
+
+.org-dash__loader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 0;
+  color: #666;
+  font-size: 14px;
+}
+
+.org-dash__loader .spinner {
+  border-color: rgba(0, 0, 0, 0.1);
+  border-top-color: #444;
+}
+
+.org-dash__empty {
+  text-align: center;
+  padding: 36px 20px;
+}
+
+.org-dash__empty-text {
+  font-size: 15px;
+  color: #888;
+  margin-bottom: 14px;
+}
+
+/* -- Responsive ------------------------------------------------- */
+
+@media (max-width: 768px) {
+  .org-dash__header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .org-dash__title {
+    font-size: 24px;
+  }
+
+  .org-dash__card {
+    padding: 20px 16px;
+  }
+
+  .org-dash__analytics-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .org-dash__stat-value {
+    font-size: 20px;
+  }
+
+  .org-dash__event-card {
+    flex: 0 0 240px;
+    padding: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .org-dash {
+    padding: 20px 12px;
+  }
+
+  .org-dash__analytics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .org-dash__event-card {
+    flex: 0 0 220px;
+  }
+}

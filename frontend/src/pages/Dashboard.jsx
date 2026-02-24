@@ -1,114 +1,46 @@
 /**
- * Dashboard / Events Page
+ * Organizer Dashboard
  *
- * Shared landing page for Participants and Organizers after login.
- * Admin users are redirected to /admin instead.
- *
- * Styled-components only — NO CSS files.
+ * Landing page for Organizer users after login.
+ * Displays:
+ *   - Welcome header with quick stats
+ *   - List of organizer's own events with status, registrations, dates
+ *   - "Create Event" CTA
+ *   - Click-through to event detail view
  */
 
-import React from 'react';
-import styled from 'styled-components';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { eventsAPI } from '../services/api';
+import '../styles/Dashboard.css';
 
 /* ================================================================
-   STYLED COMPONENTS
+   HELPERS
    ================================================================ */
 
-const Container = styled.div`
-  min-height: calc(100vh - 70px);
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-  padding: 40px 20px;
-`;
+const formatDate = (dateStr) => {
+  if (!dateStr) return 'TBD';
+  return new Date(dateStr).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
 
-const Content = styled.div`
-  max-width: 1200px;
-  margin: 0 auto;
-`;
+const getEventStatus = (event) => {
+  const now = new Date();
+  if (event.endDate && new Date(event.endDate) < now) return 'completed';
+  if (event.startDate && new Date(event.startDate) <= now) return 'ongoing';
+  if (event.registrationDeadline && new Date(event.registrationDeadline) < now) return 'reg-closed';
+  return 'upcoming';
+};
 
-const Card = styled.div`
-  background: white;
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-  padding: 48px;
-  margin-bottom: 32px;
-  animation: fadeIn 0.5s ease-out;
-
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(20px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-`;
-
-const Title = styled.h1`
-  font-size: 36px;
-  font-weight: 700;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  margin-bottom: 16px;
-`;
-
-const Subtitle = styled.p`
-  font-size: 18px;
-  color: #718096;
-  margin-bottom: 32px;
-`;
-
-const InfoGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 20px;
-  margin-top: 32px;
-`;
-
-const InfoCard = styled.div`
-  background: linear-gradient(
-    135deg,
-    ${(p) => (p.$accent === 'orange' ? '#ed8936, #dd6b20' : '#667eea, #764ba2')}
-  );
-  border-radius: 12px;
-  padding: 24px;
-  color: white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transition: transform 0.3s;
-  &:hover { transform: translateY(-4px); }
-`;
-
-const InfoLabel = styled.div`
-  font-size: 14px;
-  opacity: 0.9;
-  margin-bottom: 8px;
-  font-weight: 500;
-`;
-
-const InfoValue = styled.div`
-  font-size: 20px;
-  font-weight: 700;
-`;
-
-const RoleBadge = styled.span`
-  display: inline-block;
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 600;
-  color: white;
-  background: ${(p) => {
-    switch (p.$role) {
-      case 'admin':       return '#e53e3e';
-      case 'organizer':   return '#ed8936';
-      case 'participant': return '#48bb78';
-      default:            return '#718096';
-    }
-  }};
-`;
-
-const ROLE_LABELS = {
-  admin: 'Admin',
-  organizer: 'Organizer',
-  participant: 'Participant',
+const STATUS_LABELS = {
+  upcoming: 'Upcoming',
+  ongoing: 'Ongoing',
+  'reg-closed': 'Reg. Closed',
+  completed: 'Completed',
 };
 
 /* ================================================================
@@ -117,77 +49,180 @@ const ROLE_LABELS = {
 
 const Dashboard = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  /* ── Fetch organizer's events ─────────────────────────────────── */
+  useEffect(() => {
+    const fetchEvents = async () => {
+      try {
+        const res = await eventsAPI.getAll({ organizerId: user._id });
+        if (res.data.success) {
+          setEvents(res.data.data);
+        }
+      } catch (err) {
+        setError(err.response?.data?.message || 'Failed to load events');
+      } finally {
+        setLoading(false);
+      }
+    };
+    if (user?._id) fetchEvents();
+  }, [user]);
+
+  /* ── Compute stats ─────────────────────────────────────────────── */
+  const totalEvents = events.length;
+  const totalRegistrations = events.reduce((sum, e) => sum + (e.registrationCount || 0), 0);
+  const upcomingCount = events.filter((e) => getEventStatus(e) === 'upcoming').length;
+  const ongoingCount = events.filter((e) => getEventStatus(e) === 'ongoing').length;
+
+  /* ── Loading state ─────────────────────────────────────────────── */
   if (!user) {
     return (
-      <Container>
-        <Content>
-          <Card><Title>Loading…</Title></Card>
-        </Content>
-      </Container>
+      <div className="dashboard">
+        <div className="dashboard__content">
+          <div className="dashboard__card">
+            <h1 className="dashboard__title">Loading…</h1>
+          </div>
+        </div>
+      </div>
     );
   }
 
-  const isOrganizer = user.role === 'organizer';
-
   return (
-    <Container>
-      <Content>
-        <Card>
-          <Title>Welcome, {user.name}! 🎉</Title>
-          <Subtitle>
-            {isOrganizer
-              ? 'Manage your events and engage with participants.'
-              : 'Browse upcoming events and register for activities.'}
-          </Subtitle>
-
-          <div>
-            <strong>Role: </strong>
-            <RoleBadge $role={user.role}>
-              {ROLE_LABELS[user.role] || user.role}
-            </RoleBadge>
+    <div className="dashboard">
+      <div className="dashboard__content">
+        {/* ── Welcome Card ──────────────────────────────────────── */}
+        <div className="dashboard__card">
+          <div className="dashboard__header-row">
+            <div>
+              <h1 className="dashboard__title">Welcome, {user.firstName || user.name}! </h1>
+              <p className="dashboard__subtitle">
+                Manage your events and engage with participants.
+              </p>
+            </div>
+            <button
+              className="btn-primary dashboard__create-btn"
+              onClick={() => navigate('/organizer/create-event')}
+            >
+               Create Event
+            </button>
           </div>
 
-          <InfoGrid>
-            <InfoCard>
-              <InfoLabel>Email Address</InfoLabel>
-              <InfoValue>{user.email}</InfoValue>
-            </InfoCard>
+          {/* Stats Grid */}
+          <div className="info-grid">
+            <div className="info-card">
+              <div className="info-card__label">Total Events</div>
+              <div className="info-card__value">{totalEvents}</div>
+            </div>
+            <div className="info-card info-card--accent-orange">
+              <div className="info-card__label">Total Registrations</div>
+              <div className="info-card__value">{totalRegistrations}</div>
+            </div>
+            <div className="info-card">
+              <div className="info-card__label">Upcoming</div>
+              <div className="info-card__value">{upcomingCount}</div>
+            </div>
+            <div className="info-card info-card--accent-green">
+              <div className="info-card__label">Ongoing</div>
+              <div className="info-card__value">{ongoingCount}</div>
+            </div>
+          </div>
+        </div>
 
-            <InfoCard $accent={isOrganizer ? 'orange' : undefined}>
-              <InfoLabel>Account Type</InfoLabel>
-              <InfoValue>{ROLE_LABELS[user.role] || user.role}</InfoValue>
-            </InfoCard>
+        {/* ── Events List ───────────────────────────────────────── */}
+        <div className="dashboard__card">
+          <h2 className="dashboard__title dashboard__title--sm"> Your Events</h2>
 
-            {user.contact && (
-              <InfoCard>
-                <InfoLabel>Contact Number</InfoLabel>
-                <InfoValue>{user.contact}</InfoValue>
-              </InfoCard>
-            )}
+          {loading && (
+            <div className="dashboard__loading">
+              <div className="spinner" /> Loading events…
+            </div>
+          )}
 
-            <InfoCard>
-              <InfoLabel>Member Since</InfoLabel>
-              <InfoValue>
-                {new Date(user.createdAt).toLocaleDateString('en-US', {
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </InfoValue>
-            </InfoCard>
-          </InfoGrid>
-        </Card>
+          {error && (
+            <div className="alert alert--error">{error}</div>
+          )}
 
-        <Card>
-          <Title style={{ fontSize: '24px' }}>🚀 Coming Soon</Title>
-          <Subtitle>
-            {isOrganizer
-              ? 'Event creation, management, and analytics will be available here.'
-              : 'Event listing, registration, and activity feed will be available here.'}
-          </Subtitle>
-        </Card>
-      </Content>
-    </Container>
+          {!loading && !error && events.length === 0 && (
+            <div className="dashboard__empty">
+              <p className="dashboard__empty-text">
+                You haven't created any events yet.
+              </p>
+              <button
+                className="btn-primary"
+                onClick={() => navigate('/organizer/create-event')}
+              >
+                 Create Your First Event
+              </button>
+            </div>
+          )}
+
+          {!loading && events.length > 0 && (
+            <div className="dashboard__events-grid">
+              {events.map((event) => {
+                const status = getEventStatus(event);
+                return (
+                  <div
+                    key={event._id}
+                    className="dashboard__event-card"
+                    onClick={() => navigate(`/organizer/events/${event._id}`)}
+                  >
+                    <div className="dashboard__event-header">
+                      <span className={`event-card__type event-card__type--${event.type}`}>
+                        {event.type === 'merchandise' ? 'Merch' : 'Event'}
+                      </span>
+                      <span className={`dashboard__status dashboard__status--${status}`}>
+                        {STATUS_LABELS[status]}
+                      </span>
+                    </div>
+
+                    <h3 className="dashboard__event-name">{event.name}</h3>
+
+                    <div className="dashboard__event-meta">
+                      <div className="dashboard__event-meta-item">
+                        <span className="dashboard__meta-label">� Start</span>
+                        <span>{formatDate(event.startDate)}</span>
+                      </div>
+                      <div className="dashboard__event-meta-item">
+                        <span className="dashboard__meta-label"> Capacity</span>
+                        <span>
+                          {event.registrationLimit
+                            ? `${event.registrationLimit - (event.registrationCount || 0)} / ${event.registrationLimit} spots left`
+                            : `${event.registrationCount || 0} registered`}
+                        </span>
+                      </div>
+                      {event.price > 0 && (
+                        <div className="dashboard__event-meta-item">
+                          <span className="dashboard__meta-label"> Price</span>
+                          <span>₹{event.price}</span>
+                        </div>
+                      )}
+                      {event.isTeamEvent && (
+                        <div className="dashboard__event-meta-item">
+                          <span className="dashboard__meta-label"> Team</span>
+                          <span>{event.minTeamSize}–{event.maxTeamSize} members</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {event.tags?.length > 0 && (
+                      <div className="dashboard__event-tags">
+                        {event.tags.slice(0, 3).map((tag, i) => (
+                          <span key={i} className="tag-chip">{tag}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 };
 

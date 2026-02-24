@@ -1,0 +1,100 @@
+/* ================================================================
+   RegisterPage.css
+   ================================================================ */
+
+@import './shared.css';
+
+.register-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #f9f9f9;
+  padding: 40px 20px;
+}
+
+.register-card {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 36px;
+  width: 100%;
+  max-width: 500px;
+}
+
+.register-card__title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.register-card__subtitle {
+  font-size: 15px;
+  color: #666;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.register-card__role-badge {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.register-card__role-badge span {
+  display: inline-block;
+  background: #555;
+  color: white;
+  padding: 4px 14px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.register-card__link-text {
+  text-align: center;
+  margin-top: 20px;
+  font-size: 14px;
+  color: #666;
+}
+
+.register-card__link-text a {
+  color: #336;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.register-card__link-text a:hover {
+  color: #000;
+}
+
+/* -- Participant Type Toggle ------------------------------------ */
+
+.participant-type-toggle {
+  display: flex;
+  gap: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid #ccc;
+  width: fit-content;
+}
+
+.participant-type-toggle__btn {
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  background: #f5f5f5;
+  color: #666;
+}
+
+.participant-type-toggle__btn--active {
+  background: #444;
+  color: white;
+}
+
+.participant-type-toggle__btn:hover:not(.participant-type-toggle__btn--active) {
+  background: #eee;
+}

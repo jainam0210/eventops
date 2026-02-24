@@ -1,0 +1,286 @@
+/* ================================================================
+   OnboardingPage.css
+   ================================================================ */
+
+@import './shared.css';
+
+.onboarding {
+  min-height: 100vh;
+  background: #f9f9f9;
+  padding: 30px 20px;
+}
+
+.onboarding__content {
+  max-width: 750px;
+  margin: 0 auto;
+}
+
+.onboarding__card {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 32px;
+  margin-bottom: 24px;
+}
+
+.onboarding__page-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.onboarding__page-subtitle {
+  font-size: 15px;
+  color: #666;
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+/* -- Step Indicator --------------------------------------------- */
+
+.step-indicator {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+
+.step-dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 15px;
+  background: #ddd;
+  color: #888;
+}
+
+.step-dot--active {
+  background: #444;
+  color: white;
+}
+
+.step-dot--completed {
+  background: #2e7d32;
+  color: white;
+  cursor: pointer;
+}
+
+.step-line {
+  width: 50px;
+  height: 3px;
+  align-self: center;
+  background: #ddd;
+  border-radius: 2px;
+}
+
+.step-line--completed {
+  background: #2e7d32;
+}
+
+/* -- Section Titles --------------------------------------------- */
+
+.onboarding__section-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 6px;
+}
+
+.onboarding__section-subtitle {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 20px;
+}
+
+.onboarding__selected-count {
+  font-size: 13px;
+  color: #444;
+  font-weight: 600;
+}
+
+/* -- Interest Tags ---------------------------------------------- */
+
+.tag-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tag-btn {
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #ccc;
+  background: white;
+  color: #444;
+}
+
+.tag-btn:hover {
+  border-color: #888;
+}
+
+.tag-btn--selected {
+  border-color: #444;
+  background: #444;
+  color: white;
+}
+
+.tag-btn--sm {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+/* -- Organizer Cards -------------------------------------------- */
+
+.org-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.org-grid--sm {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.org-card {
+  background: #fafafa;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 20px;
+  text-align: center;
+}
+
+.org-card:hover {
+  border-color: #999;
+}
+
+.org-card--followed {
+  background: #eef;
+  border-color: #aac;
+}
+
+.org-card--sm {
+  padding: 16px;
+}
+
+.org-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #555;
+  color: white;
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+}
+
+.org-avatar--sm {
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+  margin: 0 auto 8px;
+}
+
+.org-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 4px;
+}
+
+.org-name--sm {
+  font-size: 14px;
+}
+
+.org-email {
+  font-size: 12px;
+  color: #888;
+  margin-bottom: 12px;
+  word-break: break-all;
+}
+
+.org-email--sm {
+  font-size: 11px;
+  margin-bottom: 10px;
+}
+
+.org-category {
+  font-size: 12px;
+  font-weight: 600;
+  color: #555;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.org-category--sm {
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+
+.follow-btn {
+  padding: 6px 20px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #444;
+  background: #444;
+  color: white;
+}
+
+.follow-btn:hover {
+  background: #333;
+}
+
+.follow-btn--followed {
+  border-color: #c00;
+  background: white;
+  color: #c00;
+}
+
+.follow-btn--sm {
+  padding: 5px 16px;
+  font-size: 12px;
+}
+
+/* -- Button Row ------------------------------------------------- */
+
+.button-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.button-row__right {
+  display: flex;
+  gap: 10px;
+}
+
+/* -- Empty / Misc ----------------------------------------------- */
+
+.empty-text {
+  font-size: 14px;
+  color: #888;
+  text-align: center;
+  padding: 28px 0;
+}
+
+.empty-text--sm {
+  font-size: 13px;
+  padding: 20px 0;
+}

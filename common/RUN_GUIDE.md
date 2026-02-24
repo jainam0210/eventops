@@ -195,7 +195,6 @@ npm install
 - `react-dom` - React DOM rendering
 - `react-router-dom` - Routing
 - `axios` - HTTP client
-- `styled-components` - CSS-in-JS styling
 
 ### 3. Create Environment File
 
@@ -334,7 +333,7 @@ You should see the login page with the purple gradient background.
 - [ ] Browser opens to `http://localhost:5173`
 - [ ] No console errors in browser DevTools (F12)
 - [ ] Login page displays with purple gradient
-- [ ] No CSS files present (all styled-components)
+- [ ] CSS files loaded correctly (global.css)
 - [ ] `.env` file exists with VITE_API_URL
 
 ### Database Verification
@@ -455,12 +454,12 @@ Error: jwt malformed
 
 **Solutions:**
 1. Check browser console for JavaScript errors (F12)
-2. Verify styled-components is installed:
+2. Check if CSS styles are loaded properly:
    ```bash
    cd frontend
-   npm list styled-components
+   ls src/styles/
    ```
-3. Check if ErrorMessage component has `$show` prop
+3. Clear browser cache and retry
 
 ---
 
@@ -470,13 +469,16 @@ Error: jwt malformed
 - Page looks unstyled or has broken layout
 
 **Solutions:**
-1. Verify styled-components is installed
-2. Check for CSS imports (should be NONE):
+1. Check that CSS files exist and are imported:
    ```bash
    cd frontend
+   ls src/styles/
+   ```
+2. Verify CSS imports in your components:
+   ```bash
    grep -r "import.*\.css" src/
    ```
-3. Ensure GlobalStyles is imported in App.jsx
+3. Ensure global.css is imported in main.jsx
 4. Clear browser cache (Ctrl+Shift+Delete)
 
 ---
@@ -498,7 +500,7 @@ Error: Cannot find module 'bcrypt'
 2. If bcrypt installation fails, install build tools:
    ```bash
    # On Ubuntu/Debian
-   sudo apt-get install build-essential python3
+   sudo apt-get install build-essential
    
    # On macOS
    xcode-select --install

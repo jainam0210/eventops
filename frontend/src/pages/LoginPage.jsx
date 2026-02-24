@@ -3,187 +3,19 @@
  *
  * Used by ALL roles: Participant, Organizer, Admin.
  * Form: Email + Password only — no role selection.
- * After login the user is redirected based on their role:
- *   participant → /events
- *   organizer   → /organizer
- *   admin       → /admin
- *
- * Styled-components only — NO CSS files.
+ * After login the user is redirected based on their role.
  */
 
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import styled from 'styled-components';
 import { useAuth } from '../context/AuthContext';
 import { authAPI } from '../services/api';
-
-/* ================================================================
-   STYLED COMPONENTS
-   ================================================================ */
-
-const PageContainer = styled.div`
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  padding: 20px;
-`;
-
-const LoginCard = styled.div`
-  background: white;
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  padding: 48px;
-  width: 100%;
-  max-width: 450px;
-  animation: slideUp 0.5s ease-out;
-
-  @keyframes slideUp {
-    from { opacity: 0; transform: translateY(30px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-`;
-
-const Title = styled.h1`
-  font-size: 32px;
-  font-weight: 700;
-  color: #1a202c;
-  margin-bottom: 8px;
-  text-align: center;
-`;
-
-const Subtitle = styled.p`
-  font-size: 16px;
-  color: #718096;
-  text-align: center;
-  margin-bottom: 32px;
-`;
-
-const Form = styled.form`
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-`;
-
-const FormGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-`;
-
-const Label = styled.label`
-  font-size: 14px;
-  font-weight: 600;
-  color: #2d3748;
-`;
-
-const Input = styled.input`
-  padding: 12px 16px;
-  font-size: 16px;
-  border: 2px solid ${(p) => (p.$error ? '#fc8181' : '#e2e8f0')};
-  border-radius: 8px;
-  transition: all 0.2s;
-  outline: none;
-
-  &:focus {
-    border-color: ${(p) => (p.$error ? '#fc8181' : '#667eea')};
-    box-shadow: 0 0 0 3px
-      ${(p) => (p.$error ? 'rgba(252,129,129,0.1)' : 'rgba(102,126,234,0.1)')};
-  }
-
-  &::placeholder { color: #a0aec0; }
-
-  &:disabled {
-    background-color: #f7fafc;
-    cursor: not-allowed;
-  }
-`;
-
-const ErrorMessage = styled.span`
-  font-size: 14px;
-  color: #e53e3e;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  &::before { content: '⚠️'; }
-`;
-
-const Button = styled.button`
-  padding: 14px 24px;
-  font-size: 16px;
-  font-weight: 600;
-  color: white;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.3s;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-
-  &:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
-  }
-  &:active:not(:disabled) { transform: translateY(0); }
-  &:disabled {
-    background: #cbd5e0;
-    cursor: not-allowed;
-    box-shadow: none;
-  }
-`;
-
-const AlertBox = styled.div`
-  padding: 12px 16px;
-  border-radius: 8px;
-  background-color: ${(p) => (p.$type === 'error' ? '#fff5f5' : '#f0fff4')};
-  border-left: 4px solid ${(p) => (p.$type === 'error' ? '#fc8181' : '#68d391')};
-  color: ${(p) => (p.$type === 'error' ? '#c53030' : '#2f855a')};
-  font-size: 14px;
-  margin-bottom: 16px;
-`;
-
-const LinkText = styled.p`
-  text-align: center;
-  margin-top: 24px;
-  font-size: 14px;
-  color: #718096;
-
-  a {
-    color: #667eea;
-    font-weight: 600;
-    text-decoration: none;
-    &:hover { color: #764ba2; text-decoration: underline; }
-  }
-`;
-
-const Spinner = styled.div`
-  width: 16px;
-  height: 16px;
-  border: 3px solid rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  border-top-color: white;
-  animation: spin 0.8s linear infinite;
-  @keyframes spin { to { transform: rotate(360deg); } }
-`;
-
-const RoleHint = styled.p`
-  font-size: 13px;
-  color: #a0aec0;
-  text-align: center;
-  margin-top: 12px;
-  line-height: 1.6;
-`;
+import '../styles/LoginPage.css';
 
 /* ================================================================
    HELPERS
    ================================================================ */
 
-/** Decide where to send the user after login based on their role */
 const getRedirectPath = (role) => {
   switch (role) {
     case 'admin':       return '/admin';
@@ -205,8 +37,6 @@ const LoginPage = () => {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState(null);
-
-  /* ---- handlers ------------------------------------------------ */
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -240,10 +70,7 @@ const LoginPage = () => {
       if (res.data.success) {
         const { token, data: userData } = res.data;
         login(token, userData);
-
         setAlert({ type: 'success', message: 'Login successful! Redirecting…' });
-
-        // Role-based redirect
         setTimeout(() => navigate(getRedirectPath(userData.role)), 800);
       }
     } catch (err) {
@@ -258,63 +85,63 @@ const LoginPage = () => {
     }
   };
 
-  /* ---- render -------------------------------------------------- */
-
   return (
-    <PageContainer>
-      <LoginCard>
-        <Title>Welcome Back</Title>
-        <Subtitle>Sign in to your account</Subtitle>
+    <div className="login-page">
+      <div className="login-card">
+        <h1 className="login-card__title">Welcome Back</h1>
+        <p className="login-card__subtitle">Sign in to your account</p>
 
-        {alert && <AlertBox $type={alert.type}>{alert.message}</AlertBox>}
+        {alert && (
+          <div className={`alert alert--${alert.type}`}>{alert.message}</div>
+        )}
 
-        <Form onSubmit={handleSubmit}>
-          <FormGroup>
-            <Label htmlFor="email">Email Address</Label>
-            <Input
+        <form className="form" onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label className="form-label" htmlFor="email">Email Address</label>
+            <input
+              className={`form-input ${errors.email ? 'form-input--error' : ''}`}
               type="email"
               id="email"
               name="email"
               placeholder="you@example.com"
               value={formData.email}
               onChange={handleChange}
-              $error={!!errors.email}
               disabled={loading}
             />
-            {errors.email && <ErrorMessage>{errors.email}</ErrorMessage>}
-          </FormGroup>
+            {errors.email && <span className="form-error">{errors.email}</span>}
+          </div>
 
-          <FormGroup>
-            <Label htmlFor="password">Password</Label>
-            <Input
+          <div className="form-group">
+            <label className="form-label" htmlFor="password">Password</label>
+            <input
+              className={`form-input ${errors.password ? 'form-input--error' : ''}`}
               type="password"
               id="password"
               name="password"
               placeholder="Enter your password"
               value={formData.password}
               onChange={handleChange}
-              $error={!!errors.password}
               disabled={loading}
             />
-            {errors.password && <ErrorMessage>{errors.password}</ErrorMessage>}
-          </FormGroup>
+            {errors.password && <span className="form-error">{errors.password}</span>}
+          </div>
 
-          <Button type="submit" disabled={loading}>
-            {loading ? <><Spinner /> Logging in…</> : 'Login'}
-          </Button>
-        </Form>
+          <button className="btn-primary" type="submit" disabled={loading}>
+            {loading ? <><span className="spinner" /> Logging in…</> : 'Login'}
+          </button>
+        </form>
 
-        <LinkText>
-          New IIIT student? <Link to="/register">Register here</Link>
-        </LinkText>
+        <p className="login-card__link-text">
+          New here? <Link to="/register">Register here</Link>
+        </p>
 
-        <RoleHint>
+        <p className="login-card__role-hint">
           Admins &amp; Organizers also log in here.
           <br />
           Organizer accounts are created by the Admin.
-        </RoleHint>
-      </LoginCard>
-    </PageContainer>
+        </p>
+      </div>
+    </div>
   );
 };
 

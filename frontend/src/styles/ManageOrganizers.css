@@ -1,0 +1,229 @@
+/* ManageOrganizers.css */
+@import './shared.css';
+
+/* Page Layout */
+.manage-org {
+  min-height: calc(100vh - 70px);
+  background: #f9f9f9;
+  padding: 40px 20px;
+}
+
+.manage-org__content { max-width: 1000px; margin: 0 auto; }
+
+/* Header */
+.manage-org__header { margin-bottom: 32px; }
+
+.manage-org__title {
+  font-size: 32px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 8px;
+}
+
+.manage-org__subtitle { font-size: 16px; color: #666; }
+
+/* Card */
+.manage-org__card {
+  background: white;
+  border-radius: 6px;
+  border: 1px solid #ddd;
+  padding: 40px;
+  margin-bottom: 32px;
+  animation: fadeIn 0.3s ease-out;
+}
+
+.manage-org__section-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.manage-org__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #444;
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  padding: 0 8px;
+}
+
+.manage-org__hint { font-size: 14px; color: #666; margin-bottom: 20px; }
+
+.manage-org__textarea {
+  resize: vertical;
+  min-height: 60px;
+  font-family: inherit;
+}
+
+.manage-org__empty {
+  text-align: center;
+  color: #999;
+  padding: 32px 16px;
+  font-size: 15px;
+}
+
+/* Form focus overrides (admin red accent) */
+.manage-org .form-input:focus { border-color: #c00; }
+.manage-org .form-input--error:focus { border-color: #c00; }
+
+/* Table wrapper */
+.manage-org__table-wrap { overflow-x: auto; }
+.manage-org__name-cell { font-weight: 600; }
+
+/* Remove Button */
+.manage-org__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+.manage-org__remove-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: white;
+  background: #c62828;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.manage-org__remove-btn:hover:not(:disabled) { background: #b71c1c; }
+.manage-org__remove-btn:disabled { background: #ccc; cursor: not-allowed; }
+.manage-org__remove-btn--confirm { padding: 10px 20px; font-size: 14px; }
+
+/* Reset Password Button */
+.manage-org__reset-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: white;
+  background: #444;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.manage-org__reset-btn:hover:not(:disabled) { background: #333; }
+.manage-org__reset-btn:disabled { background: #ccc; cursor: not-allowed; }
+.manage-org__reset-btn--confirm { padding: 10px 20px; font-size: 14px; }
+
+/* MODAL */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-box {
+  background: white;
+  border-radius: 6px;
+  padding: 36px 32px;
+  max-width: 480px;
+  width: 92%;
+  border: 1px solid #ddd;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-box--danger { border-top: 4px solid #c62828; }
+
+.modal-box__title { font-size: 22px; font-weight: 700; color: #222; margin-bottom: 8px; }
+.modal-box__title--danger { color: #c62828; }
+
+.modal-box__warning {
+  font-size: 14px;
+  color: #c00;
+  background: #ffeaea;
+  border: 1px solid #fcc;
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+}
+
+.modal-box__body { font-size: 15px; color: #444; margin-bottom: 12px; line-height: 1.5; }
+.modal-box__body--sm { font-size: 13px; color: #666; }
+
+/* Credential fields */
+.modal-box__field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f5f5f5;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.modal-box__label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  min-width: 72px;
+}
+
+.modal-box__value { flex: 1; font-size: 14px; color: #222; word-break: break-all; }
+
+.modal-box__value--mono {
+  font-family: 'Courier New', monospace;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.modal-box__copy {
+  background: none;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.modal-box__copy:hover { background: #eee; }
+.modal-box__copy:active { background: #e8f5e9; }
+
+/* Modal actions */
+.modal-box__close-btn { margin-top: 16px; width: 100%; }
+
+.modal-box__actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.modal-box__cancel-btn {
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #444;
+  background: #eee;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.modal-box__cancel-btn:hover:not(:disabled) { background: #ddd; }
+.modal-box__cancel-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .manage-org { padding: 24px 12px; }
+  .manage-org__card { padding: 24px 16px; }
+  .manage-org__title { font-size: 24px; }
+  .modal-box { padding: 24px 18px; }
+}

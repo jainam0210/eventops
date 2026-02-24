@@ -1,0 +1,87 @@
+/* ================================================================
+   TeamChatPage — Full-page team chat layout
+   ================================================================ */
+
+.team-chat-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  min-height: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+}
+
+.team-chat-page__loader,
+.team-chat-page__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 48px;
+  text-align: center;
+  color: #94a3b8;
+}
+
+.team-chat-page__header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background: #1e293b;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.team-chat-page__back {
+  color: #818cf8;
+  text-decoration: none;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.team-chat-page__back:hover {
+  text-decoration: underline;
+}
+
+.team-chat-page__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.team-chat-page__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  margin: 0;
+}
+
+.team-chat-page__event-name {
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.team-chat-page__members-count {
+  background: #334155;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.team-chat-page__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Make the chat container fill available space */
+.team-chat-page__body .team-chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 500px;
+}

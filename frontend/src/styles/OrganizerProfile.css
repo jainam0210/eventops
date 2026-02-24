@@ -1,0 +1,100 @@
+/* ================================================================
+   OrganizerProfile.css
+   ================================================================ */
+
+@import './shared.css';
+
+.org-profile {
+  min-height: calc(100vh - 60px);
+  padding: 28px 16px 40px;
+  background: #f9f9f9;
+}
+
+.org-profile__container {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.org-profile__back {
+  background: none;
+  border: none;
+  color: #444;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  margin-bottom: 14px;
+  display: inline-block;
+  text-decoration: underline;
+}
+
+.org-profile__back:hover { color: #000; }
+
+.org-profile__card {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 28px;
+}
+
+.org-profile__title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #222;
+  margin: 0 0 4px;
+}
+
+.org-profile__subtitle {
+  font-size: 14px;
+  color: #666;
+  margin: 0 0 24px;
+}
+
+.org-profile__form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.org-profile__readonly {
+  background: #f0f0f0 !important;
+  color: #666 !important;
+  cursor: not-allowed;
+  border-color: #ddd !important;
+}
+
+.org-profile__discord-section {
+  border-top: 1px solid #ddd;
+  padding-top: 20px;
+  margin-top: 4px;
+}
+
+.org-profile__section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #222;
+  margin: 0 0 4px;
+}
+
+.org-profile__section-desc {
+  font-size: 14px;
+  color: #666;
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+
+.org-profile__submit { width: 100%; margin-top: 8px; }
+
+.org-profile__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: calc(100vh - 60px);
+  font-size: 15px;
+  color: #444;
+}
+
+@media (max-width: 640px) {
+  .org-profile__card { padding: 18px; }
+}

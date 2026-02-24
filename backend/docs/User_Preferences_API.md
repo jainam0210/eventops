@@ -7,6 +7,32 @@ This document covers the **User Onboarding & Preferences** feature — the schem
 
 ## Schema Changes (`models/User.js`)
 
+### Field: `category`
+```javascript
+category: {
+  type: String,
+  trim: true,
+  default: '',
+}
+```
+- **Type**: Plain string (e.g., `"Cultural"`, `"Technical"`, `"Sports"`).
+- **Default**: Empty string `''`.
+- **Purpose**: Categorises an organizer (club/council/fest team). Set by the Admin when creating an organizer via `POST /api/admin/create-organizer`.
+- **Constraint**: Primarily for users with `role: 'organizer'`.
+
+### Field: `description`
+```javascript
+description: {
+  type: String,
+  trim: true,
+  default: '',
+}
+```
+- **Type**: Plain string.
+- **Default**: Empty string `''`.
+- **Purpose**: A brief description of the organizer. Set by the Admin at creation time.
+- **Constraint**: Primarily for users with `role: 'organizer'`.
+
 ### Field: `interests`
 ```javascript
 interests: {
@@ -119,6 +145,8 @@ Authorization: Bearer <token>
     {
       "_id": "60d5ec49f1b2c8b1f8e4e1a1",
       "name": "E-Maestros",
+      "category": "Cultural",
+      "description": "The cultural club of IIIT-H",
       "email": "emaestros@iiit.ac.in",
       "contact": "9876543210",
       "createdAt": "..."
@@ -126,6 +154,8 @@ Authorization: Bearer <token>
     {
       "_id": "60d5ec49f1b2c8b1f8e4e1a2",
       "name": "Tech Club",
+      "category": "Technical",
+      "description": "Technical activities and hackathons",
       "email": "techclub@iiit.ac.in",
       "contact": null,
       "createdAt": "..."
@@ -135,7 +165,7 @@ Authorization: Bearer <token>
 ```
 
 **Implementation Notes:**
-- Only returns `_id`, `name`, `email`, `contact`, `createdAt` (via `.select()`).
+- Only returns `_id`, `name`, `category`, `description`, `email`, `contact`, `createdAt` (via `.select()`).
 - This is a **read-only** endpoint — any authenticated user can call it.
 - The admin's `GET /api/admin/organizers` endpoint remains separate and returns full user objects.
 
@@ -187,7 +217,7 @@ curl -X PUT http://localhost:5000/api/users/preferences \
 | Aspect | `GET /api/users/organizers` | `GET /api/admin/organizers` |
 |--------|---------------------------|---------------------------|
 | Access | Any authenticated user | Admin only |
-| Fields | `_id, name, email, contact, createdAt` | Full user object (minus password) |
+| Fields | `_id, name, category, description, email, contact, createdAt` | Full user object (minus password) |
 | Purpose | Populate follow-organizers UI | Admin management panel |
 | Middleware | `protect` | `protect` + `authorize('admin')` |
 

@@ -1,7 +1,7 @@
 # Onboarding UI/UX Documentation
 
 ## Overview
-This document explains the user onboarding flow, the Profile page integration, and how `styled-components` handle interactive state changes for the Felicity Event Management System frontend.
+This document explains the user onboarding flow, the Profile page integration, and how CSS handles interactive state changes for the Felicity Event Management System frontend.
 
 ---
 
@@ -9,7 +9,7 @@ This document explains the user onboarding flow, the Profile page integration, a
 1. [Onboarding Flow](#onboarding-flow)
 2. [Step 1: Interest Tags](#step-1-interest-tags)
 3. [Step 2: Follow Organizers](#step-2-follow-organizers)
-4. [Styled-Components: Selected State Pattern](#styled-components-selected-state-pattern)
+4. [CSS: Selected State Pattern](#css-selected-state-pattern)
 5. [Profile Page Integration](#profile-page-integration)
 6. [API Integration](#api-integration)
 7. [Routing & Access Control](#routing--access-control)
@@ -99,9 +99,15 @@ Each organizer is rendered as an `<OrgCard>` in a responsive CSS Grid:
 ┌─────────────┐  ┌─────────────┐  ┌─────────────┐
 │    Avatar    │  │    Avatar    │  │    Avatar    │
 │  Org Name   │  │  Org Name   │  │  Org Name   │
+│  CATEGORY   │  │  CATEGORY   │  │  CATEGORY   │
 │  org@email  │  │  org@email  │  │  org@email  │
 │  [Follow]   │  │ [Unfollow]  │  │  [Follow]   │
 └─────────────┘  └─────────────┘  └─────────────┘
+```
+
+The category label is displayed in uppercase purple text between the name and email when present. It is rendered conditionally:
+```jsx
+{org.category && <OrgCategory>{org.category}</OrgCategory>}
 ```
 
 ### Empty State
@@ -109,87 +115,92 @@ If no organizers exist yet: *"No organizers registered yet. The admin can create
 
 ---
 
-## Styled-Components: Selected State Pattern
+## CSS: Selected State Pattern
 
-The key UI feature is that both **interest tags** and **organizer cards** change visually when selected/followed. This is achieved using styled-components' **transient props** (prefixed with `$` to prevent them from being passed to the DOM).
+The key UI feature is that both **interest tags** and **organizer cards** change visually when selected/followed. This is achieved using CSS classes that are conditionally applied via JSX.
 
-### Interest Tag — `$selected` Prop
+### Interest Tag — CSS Class Toggle
 
-```javascript
-const Tag = styled.button`
+```css
+/* Tag base styles */
+.interest-tag {
   padding: 10px 20px;
   border-radius: 24px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.25s;
+  border: 2px solid #e2e8f0;
+  background: white;
+  color: #4a5568;
+}
 
-  /* Dynamic border */
-  border: 2px solid ${(p) => (p.$selected ? '#667eea' : '#e2e8f0')};
+/* Selected state */
+.interest-tag.selected {
+  border-color: #667eea;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35);
+}
 
-  /* Dynamic background: gradient when selected, white otherwise */
-  background: ${(p) =>
-    p.$selected
-      ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-      : 'white'};
-
-  /* Dynamic text color */
-  color: ${(p) => (p.$selected ? 'white' : '#4a5568')};
-
-  /* Dynamic shadow */
-  box-shadow: ${(p) =>
-    p.$selected ? '0 4px 12px rgba(102,126,234,0.35)' : 'none'};
-
-  &:hover {
-    transform: translateY(-2px);
-    border-color: #667eea;
-  }
-`;
+.interest-tag:hover {
+  transform: translateY(-2px);
+  border-color: #667eea;
+}
 ```
 
 **Usage in JSX:**
 ```jsx
-<Tag
-  $selected={selectedInterests.includes(interest)}
+<button
+  className={`interest-tag ${selectedInterests.includes(interest) ? 'selected' : ''}`}
   onClick={() => toggleInterest(interest)}
 >
   {selectedInterests.includes(interest) ? '✓ ' : ''}
   {interest}
-</Tag>
+</button>
 ```
 
 ### How It Works
-1. The `$selected` prop is a **transient prop** — the `$` prefix tells styled-components to NOT forward it to the underlying DOM `<button>` element.
-2. Inside the template literal, `(p) => p.$selected ? ... : ...` reads the prop and returns the appropriate CSS value.
-3. React re-renders the component when `selectedInterests` state changes, which recalculates the `$selected` prop, causing the CSS to update.
+1. The `selected` CSS class is conditionally applied based on React state.
+2. When `selectedInterests` state changes, React re-renders the component, toggling the CSS class.
+3. CSS transitions provide smooth visual feedback.
 
-### Organizer Card — `$followed` Prop
+### Organizer Card — CSS Class Toggle
 
 The same pattern is used for organizer cards and their Follow/Unfollow buttons:
 
-```javascript
-const OrgCard = styled.div`
-  background: ${(p) => (p.$followed ? '#667eea08' : '#fafafa')};
-  border: 2px solid ${(p) => (p.$followed ? '#667eea' : '#e2e8f0')};
-`;
+```css
+.org-card {
+  background: #fafafa;
+  border: 2px solid #e2e8f0;
+}
+.org-card.followed {
+  background: #667eea08;
+  border-color: #667eea;
+}
 
-const FollowBtn = styled.button`
-  border: 2px solid ${(p) => (p.$followed ? '#e53e3e' : '#667eea')};
-  background: ${(p) => (p.$followed ? 'white' : '#667eea')};
-  color: ${(p) => (p.$followed ? '#e53e3e' : 'white')};
-`;
+.follow-btn {
+  border: 2px solid #667eea;
+  background: #667eea;
+  color: white;
+}
+.follow-btn.followed {
+  border-color: #e53e3e;
+  background: white;
+  color: #e53e3e;
+}
 ```
 
-### Summary of Transient Props Used
+### Summary of CSS Class Toggles
 
-| Component | Prop | Values | Effect |
-|-----------|------|--------|--------|
-| `Tag` | `$selected` | `true/false` | Purple gradient vs white background |
-| `OrgCard` | `$followed` | `true/false` | Tinted background + purple border |
-| `FollowBtn` | `$followed` | `true/false` | "Follow" (blue) vs "Unfollow" (red) |
-| `StepDot` | `$active` | `true/false` | Purple gradient for current step |
-| `StepDot` | `$completed` | `true/false` | Green for completed step |
-| `AlertBox` | `$type` | `'error'/'success'` | Red vs green styling |
+| Element | Class | Effect |
+|---------|-------|--------|
+| Interest tag | `.selected` | Purple gradient vs white background |
+| Organizer card | `.followed` | Tinted background + purple border |
+| Follow button | `.followed` | "Follow" (blue) vs "Unfollow" (red) |
+| Step dot | `.active` | Purple gradient for current step |
+| Step dot | `.completed` | Green for completed step |
+| Alert box | `.error` / `.success` | Red vs green styling |
 
 ---
 

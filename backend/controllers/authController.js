@@ -1,13 +1,13 @@
 const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const { findUserAcross, findUserById, getModelForRole, Participant, Organizer, Admin } = require('../utils/userLookup');
 
 /**
  * Generate JWT Token
  * @param {string} id - User ID to encode in the token
  * @returns {string} - Signed JWT token
  */
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'your-secret-key-here', {
+const generateToken = (id, role) => {
+  return jwt.sign({ id, role }, process.env.JWT_SECRET || 'your-secret-key-here', {
     expiresIn: '30d',
   });
 };
@@ -31,32 +31,57 @@ const IIIT_EMAIL_REGEX = /@(.+\.)?iiit\.ac\.in$/i;
  * STRICT RULES:
  *  1. This endpoint is ONLY for creating Participant accounts.
  *  2. The role is hardcoded to "participant" – no role field accepted.
- *  3. Email MUST match the IIIT regex (@iiit.ac.in).
+ *  3. IIIT participants: email MUST match @iiit.ac.in.
+ *     External participants: any valid email, but collegeName is required.
  *  4. Admin & Organizer accounts CANNOT be created through this endpoint.
  */
 const register = async (req, res) => {
   try {
-    const { name, email, password, contact } = req.body;
+    const { name, firstName, lastName, email, password, contact, contactNumber, participantType, collegeName } = req.body;
+
+    // Support both legacy 'name' field and new firstName/lastName fields
+    const resolvedFirstName = firstName || (name ? name.split(' ')[0] : undefined);
+    const resolvedLastName = lastName || (name ? name.split(' ').slice(1).join(' ') : '');
 
     // ── 1. Validate required fields ──────────────────────────────────
-    if (!name || !email || !password) {
+    if (!resolvedFirstName || !email || !password) {
       return res.status(400).json({
         success: false,
         message: 'Please provide name, email, and password',
       });
     }
 
-    // ── 2. Enforce IIIT email for participants ───────────────────────
-    if (!IIIT_EMAIL_REGEX.test(email)) {
-      return res.status(400).json({
-        success: false,
-        message:
-          'Registration is only for IIIT students. Please use your @iiit.ac.in email address.',
-      });
+    // ── 2. Enforce IIIT email for IIIT participants ─────────────────
+    const resolvedParticipantType = participantType || 'IIIT User';
+
+    if (resolvedParticipantType === 'IIIT User') {
+      // IIIT Users must use an @iiit.ac.in email
+      if (!IIIT_EMAIL_REGEX.test(email)) {
+        return res.status(400).json({
+          success: false,
+          message:
+            'IIIT participants must use an @iiit.ac.in email address.',
+        });
+      }
+    } else if (resolvedParticipantType === 'External') {
+      // External participants need a valid email (basic check) + college name
+      const basicEmailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!basicEmailRegex.test(email)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide a valid email address.',
+        });
+      }
+      if (!collegeName || !collegeName.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'External participants must provide a college/organization name.',
+        });
+      }
     }
 
-    // ── 3. Check duplicate ───────────────────────────────────────────
-    const existing = await User.findOne({ email });
+    // ── 3. Check duplicate (search all collections) ────────────────
+    const existing = await findUserAcross({ email });
     if (existing) {
       return res.status(400).json({
         success: false,
@@ -64,29 +89,35 @@ const register = async (req, res) => {
       });
     }
 
-    // ── 4. Create participant (role hardcoded) ───────────────────────
+    // ── 4. Create participant (collection determines role) ───────────
     const userData = {
-      name,
+      firstName: resolvedFirstName,
+      lastName: resolvedLastName,
       email,
       password,
-      role: 'participant', // HARDCODED – never trust client for role
+      participantType: resolvedParticipantType,
     };
-    if (contact) userData.contact = contact;
+    if (contact || contactNumber) userData.contactNumber = contactNumber || contact;
+    if (collegeName) userData.collegeName = collegeName;
 
-    const user = await User.create(userData);
+    const user = await Participant.create(userData);
 
     // ── 5. Return token + user data ──────────────────────────────────
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, 'participant');
 
     res.status(201).json({
       success: true,
       message: 'Registration successful',
       data: {
         _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
         name: user.name,
         email: user.email,
         role: user.role,
-        contact: user.contact || null,
+        contactNumber: user.contactNumber || null,
+        participantType: user.participantType,
+        collegeName: user.collegeName || '',
         createdAt: user.createdAt,
       },
       token,
@@ -140,14 +171,16 @@ const login = async (req, res) => {
       });
     }
 
-    // ── 2. Find user (include password for comparison) ───────────────
-    const user = await User.findOne({ email }).select('+password');
-    if (!user) {
+    // ── 2. Find user across all collections (include password) ─────
+    const result = await findUserAcross({ email }, '+password');
+    if (!result) {
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password',
       });
     }
+    const user = result.user;
+    const userRole = result.role;
 
     // ── 3. Verify password ───────────────────────────────────────────
     const isMatch = await user.matchPassword(password);
@@ -158,8 +191,18 @@ const login = async (req, res) => {
       });
     }
 
-    // ── 4. Generate token ────────────────────────────────────────────
-    const token = generateToken(user._id);
+    // ── 3b. Block disabled organizers ──────────────────────────────
+    if (userRole === 'organizer') {
+      if (user.accountStatus !== 'Active') {
+        return res.status(403).json({
+          success: false,
+          message: 'Your account has been disabled by an admin. Please contact the administrator.',
+        });
+      }
+    }
+
+    // ── 4. Generate token (with role for efficient lookup) ─────────
+    const token = generateToken(user._id, userRole);
 
     // ── 5. Return token + user data + role ───────────────────────────
     res.status(200).json({
@@ -167,10 +210,17 @@ const login = async (req, res) => {
       message: 'Login successful',
       data: {
         _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
         name: user.name,
         email: user.email,
         role: user.role,
-        contact: user.contact || null,
+        contactNumber: user.contactNumber || null,
+        participantType: user.participantType,
+        collegeName: user.collegeName || '',
+        category: user.category || '',
+        description: user.description || '',
+        contactEmail: user.contactEmail || '',
         interests: user.interests,
         followedOrganizers: user.followedOrganizers,
         createdAt: user.createdAt,
@@ -198,7 +248,9 @@ const login = async (req, res) => {
  */
 const getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id);
+    // req.user is already set by protect middleware with the correct model
+    const Model = getModelForRole(req.user.role);
+    const user = await Model.findById(req.user._id);
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
@@ -207,10 +259,17 @@ const getMe = async (req, res) => {
       success: true,
       data: {
         _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
         name: user.name,
         email: user.email,
         role: user.role,
-        contact: user.contact || null,
+        contactNumber: user.contactNumber || null,
+        participantType: user.participantType,
+        collegeName: user.collegeName || '',
+        category: user.category || '',
+        description: user.description || '',
+        contactEmail: user.contactEmail || '',
         interests: user.interests,
         followedOrganizers: user.followedOrganizers,
         createdAt: user.createdAt,

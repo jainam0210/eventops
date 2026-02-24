@@ -1,0 +1,97 @@
+/* ================================================================
+   OngoingEvents.css
+   ================================================================ */
+
+@import './shared.css';
+
+.ongoing {
+  min-height: calc(100vh - 60px);
+  padding: 28px 16px 40px;
+  background: #f9f9f9;
+}
+
+.ongoing__container {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.ongoing__title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #222;
+  margin: 0 0 4px;
+}
+
+.ongoing__subtitle {
+  font-size: 14px;
+  color: #666;
+  margin: 0 0 20px;
+}
+
+.ongoing__loading,
+.ongoing__error,
+.ongoing__empty {
+  text-align: center;
+  padding: 50px 20px;
+  color: #444;
+  font-size: 15px;
+}
+
+.ongoing__empty-text {
+  font-size: 16px;
+  color: #666;
+  margin-bottom: 14px;
+}
+
+.ongoing__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.ongoing__card {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+.ongoing__card:hover { border-color: #999; }
+
+.ongoing__card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ongoing__card-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #222;
+  margin: 0;
+  flex: 1;
+}
+
+.ongoing__card-type {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #444;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.ongoing__card-body { flex: 1; margin-bottom: 14px; }
+.ongoing__card-desc { font-size: 14px; color: #444; line-height: 1.5; margin: 0 0 8px; }
+.ongoing__card-stats { font-size: 13px; color: #555; font-weight: 600; }
+.ongoing__card-date { font-size: 13px; color: #666; margin-top: 4px; }
+.ongoing__manage-btn { width: 100%; text-align: center; }
+
+@media (max-width: 640px) {
+  .ongoing__grid { grid-template-columns: 1fr; }
+}

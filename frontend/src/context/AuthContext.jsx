@@ -95,8 +95,6 @@ export const AuthProvider = ({ children }) => {
       // Persist to localStorage
       localStorage.setItem('token', newToken);
       localStorage.setItem('user', JSON.stringify(userData));
-
-      console.log('✅ Login successful:', userData.email);
     } catch (error) {
       console.error('Error during login:', error);
       throw error;
@@ -117,8 +115,6 @@ export const AuthProvider = ({ children }) => {
       // Clear localStorage
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-
-      console.log('✅ Logout successful');
     } catch (error) {
       console.error('Error during logout:', error);
     }
@@ -135,7 +131,6 @@ export const AuthProvider = ({ children }) => {
     try {
       setUser(updatedUserData);
       localStorage.setItem('user', JSON.stringify(updatedUserData));
-      console.log('✅ User data updated');
     } catch (error) {
       console.error('Error updating user:', error);
     }

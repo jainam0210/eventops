@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const { findUserById, getModelForRole } = require('../utils/userLookup');
 
 /**
  * Protect Middleware
@@ -38,10 +38,17 @@ const protect = async (req, res, next) => {
       process.env.JWT_SECRET || 'your-secret-key-here'
     );
 
-    // decoded contains the payload we encoded (user id)
-    // Fetch the user from database using the id from token
-    // Exclude password field from the result
-    const user = await User.findById(decoded.id).select('-password');
+    // decoded contains the payload we encoded (user id + role)
+    // If JWT contains a role hint, do a targeted lookup; otherwise search all
+    let user;
+    if (decoded.role) {
+      const Model = getModelForRole(decoded.role);
+      user = await Model.findById(decoded.id).select('-password');
+    }
+    if (!user) {
+      const result = await findUserById(decoded.id);
+      user = result ? result.user : null;
+    }
 
     if (!user) {
       return res.status(401).json({
@@ -150,7 +157,15 @@ const optionalAuth = async (req, res, next) => {
           token,
           process.env.JWT_SECRET || 'your-secret-key-here'
         );
-        const user = await User.findById(decoded.id).select('-password');
+        let user;
+        if (decoded.role) {
+          const Model = getModelForRole(decoded.role);
+          user = await Model.findById(decoded.id).select('-password');
+        }
+        if (!user) {
+          const result = await findUserById(decoded.id);
+          user = result ? result.user : null;
+        }
         
         if (user) {
           req.user = user;

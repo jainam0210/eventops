@@ -6,15 +6,39 @@
 
 // Import required packages
 const express = require('express');
+const http = require('http');
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 const cors = require('cors');
+const { Server } = require('socket.io');
+const { socketAuthMiddleware, registerHandlers } = require('./socket/chatHandler');
 
-// Load environment variables from .env file
-dotenv.config();
+// Load environment variables from .env file (resolve path relative to this file)
+const path = require('path');
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 // Initialize Express application
 const app = express();
+
+// Create HTTP server (needed for Socket.io to share the same port)
+const server = http.createServer(app);
+
+// Initialize Socket.io with CORS
+const io = new Server(server, {
+  cors: {
+    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    methods: ['GET', 'POST'],
+    credentials: true,
+  },
+});
+
+// Socket.io authentication middleware
+io.use(socketAuthMiddleware);
+
+// Socket.io connection handler
+io.on('connection', (socket) => {
+  registerHandlers(io, socket);
+});
 
 // ============================================================================
 // MIDDLEWARE CONFIGURATION
@@ -32,15 +56,18 @@ app.use(cors());
  * Parses incoming requests with JSON payloads
  * Makes req.body available in route handlers
  * Essential for POST/PUT requests with JSON data
+ *
+ * Limit raised to 10 MB to support Base64-encoded file uploads
+ * in registration form responses (Vercel read-only FS workaround).
  */
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 /**
  * URL-encoded Body Parser Middleware
  * Parses incoming requests with URL-encoded payloads (form data)
  * Extended: true allows rich objects and arrays to be encoded
  */
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // ============================================================================
 // DATABASE CONNECTION
@@ -85,6 +112,12 @@ connectDB();
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const userRoutes = require('./routes/users');
+const eventRoutes = require('./routes/events');
+const registrationRoutes = require('./routes/registrations');
+const organizerRoutes = require('./routes/organizer');
+const teamRoutes = require('./routes/teams');
+const calendarRoutes = require('./routes/calendar');
+const notificationRoutes = require('./routes/notifications');
 
 /**
  * Mount routes
@@ -101,6 +134,12 @@ const userRoutes = require('./routes/users');
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/events', eventRoutes);
+app.use('/api/registrations', registrationRoutes);
+app.use('/api/organizer', organizerRoutes);
+app.use('/api/teams', teamRoutes);
+app.use('/api/calendar', calendarRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 /**
  * Root route - API health check
@@ -159,15 +198,16 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 
 /**
- * Start Express Server
- * Only starts after database connection is established
+ * Start HTTP + Socket.io Server
+ * Uses the http server instance so Express and Socket.io share the same port
  */
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log('================================================');
   console.log(`🚀 Server running in ${process.env.NODE_ENV || 'development'} mode`);
   console.log(`📡 Server listening on port ${PORT}`);
   console.log(`🔗 API Base URL: http://localhost:${PORT}`);
   console.log(`🔐 Auth Endpoints: http://localhost:${PORT}/api/auth`);
+  console.log(`🔌 Socket.io ready on ws://localhost:${PORT}`);
   console.log('================================================');
 });
 

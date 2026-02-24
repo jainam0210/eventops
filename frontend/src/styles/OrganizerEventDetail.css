@@ -1,0 +1,385 @@
+/* ================================================================
+   OrganizerEventDetail.css
+   ================================================================ */
+
+@import './shared.css';
+
+.org-event-detail {
+  min-height: calc(100vh - 60px);
+  background: #f9f9f9;
+  padding: 30px 20px;
+}
+
+.org-event-detail__container {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.org-event-detail__back {
+  background: none;
+  border: none;
+  color: #444;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 16px;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.org-event-detail__back:hover {
+  color: #000;
+}
+
+.org-event-detail__card {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 32px;
+  margin-bottom: 24px;
+}
+
+.org-event-detail__header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.org-event-detail__price {
+  font-size: 22px;
+  font-weight: 700;
+  color: #222;
+}
+
+.org-event-detail__price--free {
+  color: #2e7d32;
+}
+
+.org-event-detail__title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 14px;
+}
+
+.org-event-detail__desc {
+  font-size: 15px;
+  color: #444;
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+
+.org-event-detail__desc p {
+  margin-bottom: 6px;
+}
+
+/* -- Meta Grid -------------------------------------------------- */
+
+.org-event-detail__meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.org-event-detail__meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  background: #f5f5f5;
+  border-radius: 4px;
+  border: 1px solid #eee;
+}
+
+.org-event-detail__meta-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #666;
+}
+
+.org-event-detail__meta-time {
+  font-size: 13px;
+  color: #888;
+}
+
+.org-event-detail__team-info {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  background: #eef;
+  border-radius: 4px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.org-event-detail__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+/* -- Sections --------------------------------------------------- */
+
+.org-event-detail__section {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #ddd;
+}
+
+.org-event-detail__section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 14px;
+}
+
+.org-event-detail__form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.org-event-detail__form-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: #f5f5f5;
+  border-radius: 4px;
+  border: 1px solid #eee;
+}
+
+.org-event-detail__field-label {
+  font-weight: 600;
+  color: #222;
+  flex: 1;
+}
+
+.org-event-detail__field-type {
+  font-size: 13px;
+  padding: 2px 8px;
+  background: #ddd;
+  border-radius: 4px;
+  color: #444;
+}
+
+.org-event-detail__field-req {
+  font-size: 12px;
+  padding: 2px 6px;
+  background: #fee;
+  color: #c00;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.org-event-detail__merch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.org-event-detail__merch-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  background: #f5f5f5;
+  border-radius: 4px;
+  border: 1px solid #eee;
+}
+
+.org-event-detail__merch-name {
+  font-weight: 600;
+  color: #222;
+  flex: 1;
+}
+
+.org-event-detail__merch-price {
+  font-weight: 700;
+  color: #444;
+}
+
+.org-event-detail__merch-stock {
+  font-size: 13px;
+  color: #666;
+}
+
+/* -- Actions ---------------------------------------------------- */
+
+.org-event-detail__actions {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #ddd;
+}
+
+.btn-danger {
+  padding: 8px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+  background: #c62828;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #b71c1c;
+}
+
+.btn-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  padding: 8px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #444;
+  background: #eee;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: #ddd;
+}
+
+.org-event-detail__delete-confirm {
+  background: #fee;
+  border: 1px solid #fcc;
+  border-radius: 6px;
+  padding: 16px;
+}
+
+.org-event-detail__delete-confirm p {
+  color: #c00;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.org-event-detail__delete-btns {
+  display: flex;
+  gap: 10px;
+}
+
+/* -- Registrations Table ---------------------------------------- */
+
+.org-event-detail__reg-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  padding: 28px 0;
+  color: #666;
+}
+
+.org-event-detail__empty {
+  text-align: center;
+  color: #666;
+  padding: 28px 0;
+  font-size: 15px;
+}
+
+.org-event-detail__reg-table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+}
+
+.org-event-detail__reg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.org-event-detail__reg-table th {
+  background: #f5f5f5;
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 700;
+  color: #222;
+  border-bottom: 2px solid #ddd;
+  white-space: nowrap;
+}
+
+.org-event-detail__reg-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #eee;
+  color: #444;
+}
+
+.org-event-detail__reg-table tbody tr:hover {
+  background: #f9f9f9;
+}
+
+.org-event-detail__ticket-id {
+  font-family: monospace;
+  font-size: 13px;
+  color: #555;
+}
+
+.org-event-detail__status {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.org-event-detail__status--registered {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.org-event-detail__status--completed {
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+.org-event-detail__status--cancelled {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.org-event-detail__reg-table--cancelled {
+  opacity: 0.7;
+}
+
+.org-event-detail__cancelled {
+  margin-top: 20px;
+}
+
+.org-event-detail__cancelled summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #666;
+  font-size: 14px;
+}
+
+/* -- Loading / Error -------------------------------------------- */
+
+.org-event-detail__loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  padding: 80px 20px;
+  color: #666;
+  font-size: 15px;
+}
+
+.org-event-detail__error {
+  text-align: center;
+  padding: 80px 20px;
+  font-size: 16px;
+  color: #c00;
+}
+
+.org-event-detail__error p {
+  margin-bottom: 20px;
+}

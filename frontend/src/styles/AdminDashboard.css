@@ -1,0 +1,159 @@
+/* AdminDashboard.css */
+@import './shared.css';
+
+.admin {
+  min-height: calc(100vh - 70px);
+  background: #f9f9f9;
+  padding: 40px 20px;
+}
+
+.admin__content { max-width: 1000px; margin: 0 auto; }
+
+.admin__card {
+  background: white;
+  border-radius: 6px;
+  border: 1px solid #ddd;
+  padding: 40px;
+  margin-bottom: 32px;
+  animation: fadeIn 0.3s ease-out;
+}
+
+.admin__page-title {
+  font-size: 32px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 8px;
+}
+
+.admin__page-subtitle {
+  font-size: 16px;
+  color: #666;
+  margin-bottom: 24px;
+}
+
+.admin__section-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Admin Form Overrides */
+.admin .form-input:focus { border-color: #c00; }
+.admin .form-input--error:focus { border-color: #c00; }
+
+.btn-admin {
+  padding: 12px 24px;
+  font-size: 15px;
+  font-weight: 600;
+  color: white;
+  background: #c62828;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  align-self: flex-start;
+}
+.btn-admin:hover:not(:disabled) { background: #b71c1c; }
+.btn-admin:disabled { background: #ccc; cursor: not-allowed; }
+
+/* Table */
+.admin-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-top: 16px;
+}
+
+.admin-table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #444;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: 2px solid #ddd;
+}
+
+.admin-table td {
+  padding: 12px 16px;
+  font-size: 14px;
+  color: #222;
+  border-bottom: 1px solid #eee;
+}
+
+.admin__empty-state {
+  text-align: center;
+  color: #999;
+  padding: 32px 16px;
+  font-size: 15px;
+}
+
+.admin__badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: white;
+}
+
+/* Credentials Box - shown after organizer creation */
+.credentials-box {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-left: 4px solid #22c55e;
+  border-radius: 6px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.credentials-box__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #222;
+  margin: 0 0 4px;
+}
+
+.credentials-box__note {
+  font-size: 13px;
+  color: #666;
+  margin: 0 0 16px;
+}
+
+.credentials-box__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.credentials-box__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.credentials-box__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #444;
+  min-width: 80px;
+}
+
+.credentials-box__value {
+  font-size: 14px;
+  font-family: monospace;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 4px 10px;
+  color: #222;
+  user-select: all;
+}

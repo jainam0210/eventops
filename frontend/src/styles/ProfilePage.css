@@ -1,0 +1,130 @@
+/* ================================================================
+   ProfilePage.css
+   ================================================================ */
+
+@import './shared.css';
+
+.profile {
+  min-height: calc(100vh - 60px);
+  background: #f9f9f9;
+  padding: 30px 20px;
+}
+
+.profile__content {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.profile__card {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 28px 32px;
+  margin-bottom: 20px;
+}
+
+.profile__title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 24px;
+}
+
+.profile__section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 14px;
+}
+
+/* -- Info Rows -------------------------------------------------- */
+
+.profile__info-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 15px;
+  color: #444;
+}
+
+.profile__info-label {
+  font-weight: 600;
+  color: #222;
+  min-width: 120px;
+}
+
+/* -- Save Button ------------------------------------------------ */
+
+.profile__save-btn {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #444;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile__save-btn:hover:not(:disabled) {
+  background: #333;
+}
+
+.profile__save-btn:disabled {
+  background: #bbb;
+  cursor: not-allowed;
+}
+
+/* -- Card Header ------------------------------------------------ */
+
+.profile__card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.profile__card-header .profile__section-title {
+  margin-bottom: 0;
+}
+
+.profile__edit-btn {
+  background: none;
+  border: 1px solid #ccc;
+  padding: 5px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #555;
+}
+
+.profile__edit-btn:hover {
+  border-color: #999;
+  background: #f5f5f5;
+}
+
+/* -- Edit Form -------------------------------------------------- */
+
+.profile__edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile__edit-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* -- Password Form ---------------------------------------------- */
+
+.profile__password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

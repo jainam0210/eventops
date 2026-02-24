@@ -1,0 +1,259 @@
+/* ================================================================
+   OrganizerDetail.css
+   ================================================================ */
+
+@import './shared.css';
+
+.orgdetail {
+  min-height: calc(100vh - 60px);
+  background: #f9f9f9;
+  padding: 24px 20px 50px;
+}
+
+.orgdetail__container {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.orgdetail__back {
+  background: none;
+  border: none;
+  color: #444;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 16px;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.orgdetail__back:hover { color: #000; }
+
+.orgdetail__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: calc(100vh - 60px);
+  color: #666;
+  font-size: 15px;
+}
+
+.orgdetail__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: calc(100vh - 60px);
+  font-size: 16px;
+  color: #444;
+}
+
+/* -- Profile Card ----------------------------------------------- */
+
+.orgdetail__profile {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 28px;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.orgdetail__avatar {
+  width: 70px;
+  height: 70px;
+  min-width: 70px;
+  border-radius: 50%;
+  background: #555;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.orgdetail__info { flex: 1; }
+
+.orgdetail__name {
+  font-size: 24px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 4px;
+}
+
+.orgdetail__category {
+  display: inline-block;
+  font-size: 12px;
+  color: #555;
+  font-weight: 700;
+  background: #eef;
+  padding: 3px 10px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+}
+
+.orgdetail__desc {
+  font-size: 14px;
+  color: #444;
+  line-height: 1.6;
+  margin-bottom: 6px;
+}
+
+.orgdetail__email {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 2px;
+}
+
+.orgdetail__follow-btn {
+  padding: 8px 20px;
+  border: 1px solid #444;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #444;
+  background: white;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.orgdetail__follow-btn:hover { background: #f5f5f5; }
+
+.orgdetail__follow-btn--following {
+  background: #444;
+  color: white;
+  border-color: #444;
+}
+
+.orgdetail__follow-btn--following:hover { opacity: 0.9; }
+
+.orgdetail__follow-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.orgdetail__contact-grid { margin-top: 6px; }
+
+/* -- Events Section --------------------------------------------- */
+
+.orgdetail__events-section { margin-top: 8px; }
+
+.orgdetail__events-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #222;
+  margin-bottom: 14px;
+}
+
+.orgdetail__tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.orgdetail__tab {
+  padding: 8px 18px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: white;
+  color: #444;
+}
+
+.orgdetail__tab:hover {
+  border-color: #888;
+}
+
+.orgdetail__tab--active {
+  background: #444;
+  color: white;
+  border-color: #444;
+}
+
+.orgdetail__tab--active:hover {
+  opacity: 0.9;
+  color: white;
+  background: #444;
+}
+
+.orgdetail__events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.orgdetail__event-card {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 20px;
+  cursor: pointer;
+}
+
+.orgdetail__event-card:hover { border-color: #999; }
+
+.orgdetail__event-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.orgdetail__event-price { font-size: 14px; font-weight: 700; color: #444; }
+.orgdetail__event-name { font-size: 16px; font-weight: 700; color: #222; margin-bottom: 4px; line-height: 1.3; }
+.orgdetail__event-date { font-size: 13px; color: #444; margin-bottom: 4px; }
+.orgdetail__event-desc { font-size: 13px; color: #666; line-height: 1.4; }
+.orgdetail__event-price--free { color: #2e7d32; }
+.orgdetail__event-dates { margin-bottom: 4px; }
+.orgdetail__event-date--end { color: #888; font-style: italic; }
+.orgdetail__event-capacity { font-size: 12px; color: #666; margin-top: 4px; }
+.orgdetail__event-team { font-size: 12px; color: #555; margin-top: 4px; font-weight: 600; }
+
+.orgdetail__event-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.orgdetail__event-card--past {
+  opacity: 0.7;
+  border-left: 3px solid #bbb;
+}
+
+.orgdetail__loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 36px 20px;
+  color: #666;
+  font-size: 14px;
+}
+
+.orgdetail__empty {
+  text-align: center;
+  padding: 36px 20px;
+  color: #666;
+  font-size: 15px;
+}
+
+@media (max-width: 600px) {
+  .orgdetail__profile {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .orgdetail__name { font-size: 20px; }
+  .orgdetail__tabs { flex-direction: column; }
+  .orgdetail__tab { text-align: center; }
+  .orgdetail__events-grid { grid-template-columns: 1fr; }
+}
