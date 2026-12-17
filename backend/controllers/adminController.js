@@ -1,3 +1,4 @@
+const { getJwtSecret } = require('../utils/config');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { findUserAcross, Organizer, Admin } = require('../utils/userLookup');
@@ -7,10 +8,12 @@ const PasswordResetRequest = require('../models/PasswordResetRequest');
 const Team = require('../models/Team');
 const Message = require('../models/Message');
 const Notification = require('../models/Notification');
+const { runInTransaction } = require('../utils/transaction');
+const { deleteOrganizerCascade } = require('../utils/cascade');
 
 // Signs and returns a JWT token for the given user id and role
 const generateToken = (id, role) => {
-  return jwt.sign({ id, role }, process.env.JWT_SECRET || 'your-secret-key-here', {
+  return jwt.sign({ id, role }, getJwtSecret(), {
     expiresIn: '30d',
   });
 };
@@ -236,22 +239,14 @@ const removeOrganizer = async (req, res) => {
     }
 
     
-    const orgEvents = await Event.find({ organizerId: organizer._id }).select('_id');
-    const eventIds = orgEvents.map((e) => e._id);
-
-    if (eventIds.length > 0) {
-      await Registration.deleteMany({ eventId: { $in: eventIds } });
-    }
-
-    
-    await Event.deleteMany({ organizerId: organizer._id });
-
-    
-    await Organizer.findByIdAndDelete(organizer._id);
+    // Removes the organizer, their events and every record that depended on them, atomically
+    const removedEvents = await runInTransaction((session) =>
+      deleteOrganizerCascade(organizer._id, session)
+    );
 
     res.status(200).json({
       success: true,
-      message: `Organizer "${organizer.firstName}" and ${eventIds.length} event(s) removed.`,
+      message: `Organizer "${organizer.firstName}" and ${removedEvents} event(s) removed.`,
     });
   } catch (error) {
     console.error('Remove Organizer Error:', error);
@@ -471,20 +466,7 @@ const permanentlyDeleteOrganizer = async (req, res) => {
     }
 
     
-    const events = await Event.find({ organizerId: organizer._id }).select('_id');
-    const eventIds = events.map((e) => e._id);
-
-    
-    const teams = await Team.find({ eventId: { $in: eventIds } }).select('_id');
-    const teamIds = teams.map((t) => t._id);
-
-    await Message.deleteMany({ teamId: { $in: teamIds } });
-    await Notification.deleteMany({ teamId: { $in: teamIds } });
-    await Team.deleteMany({ eventId: { $in: eventIds } });
-    await Registration.deleteMany({ eventId: { $in: eventIds } });
-    await Event.deleteMany({ organizerId: organizer._id });
-    await PasswordResetRequest.deleteMany({ organizerId: organizer._id });
-    await Organizer.findByIdAndDelete(organizer._id);
+    await runInTransaction((session) => deleteOrganizerCascade(organizer._id, session));
 
     res.status(200).json({
       success: true,

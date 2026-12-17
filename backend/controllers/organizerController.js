@@ -5,7 +5,9 @@ const { Organizer, Participant } = require('../utils/userLookup');
 const PasswordResetRequest = require('../models/PasswordResetRequest');
 const { Parser } = require('json2csv');
 const { generateTicketQR } = require('../utils/qrService');
-const { sendTicketEmail } = require('../utils/emailService');
+const { sendTicketEmailSafe } = require('../utils/emailService');
+const { HttpError, runInTransaction } = require('../utils/transaction');
+const { reserveSeats, deductStock } = require('../utils/registrationRules');
 
 // Returns all events created by the logged-in organizer
 const getMyEvents = async (req, res) => {
@@ -723,13 +725,14 @@ const reviewPayments = async (req, res) => {
   }
 };
 
-// Approves or rejects a payment submission and sends the ticket email on approval
+// Approves or rejects a pending payment. On approval, the payment state, the seat reservation (capacity-checked
+// for normal events) and the merchandise stock deduction commit together in one transaction, so a failure
+// leaves no partial change and a payment can only be decided once.
 const approveRejectPayment = async (req, res) => {
   try {
     const { eventId, registrationId } = req.params;
     const { status } = req.body;
 
-    
     if (!status || !['Approved', 'Rejected'].includes(status)) {
       return res.status(400).json({
         success: false,
@@ -737,7 +740,6 @@ const approveRejectPayment = async (req, res) => {
       });
     }
 
-    
     const event = await Event.findById(eventId);
     if (!event) {
       return res.status(404).json({
@@ -761,7 +763,6 @@ const approveRejectPayment = async (req, res) => {
       });
     }
 
-    
     const registration = await Registration.findById(registrationId);
     if (!registration) {
       return res.status(404).json({
@@ -770,10 +771,17 @@ const approveRejectPayment = async (req, res) => {
       });
     }
 
-    if (registration.eventId.toString() !== eventId) {
+    if (registration.eventId.toString() !== event._id.toString()) {
       return res.status(400).json({
         success: false,
         message: 'Registration does not belong to this event',
+      });
+    }
+
+    if (registration.status === 'Cancelled') {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot process the payment of a cancelled registration',
       });
     }
 
@@ -784,99 +792,86 @@ const approveRejectPayment = async (req, res) => {
       });
     }
 
-    
+    let qrDataUrl = null;
     if (status === 'Approved') {
-      
-      if (
-        event.type === 'merchandise' &&
-        registration.merchandiseSelections &&
-        registration.merchandiseSelections.length > 0
-      ) {
-        for (const sel of registration.merchandiseSelections) {
-          const result = await Event.findOneAndUpdate(
-            {
-              _id: eventId,
-              'merchandiseConfig.items': {
-                $elemMatch: {
-                  name: sel.itemName,
-                  stock: { $gte: sel.quantity },
-                },
-              },
-            },
-            {
-              $inc: { 'merchandiseConfig.items.$.stock': -sel.quantity },
-            },
-            { new: true }
-          );
-
-          if (!result) {
-            return res.status(400).json({
-              success: false,
-              message: `Insufficient stock for "${sel.itemName}". Cannot approve this order.`,
-            });
-          }
-        }
-      }
-
-      
-      await Event.findByIdAndUpdate(eventId, {
-        $inc: { registrationCount: 1 },
-      });
-
-      
-      const qrDataUrl = await generateTicketQR({
+      qrDataUrl = await generateTicketQR({
         ticketId: registration.ticketId,
         userId: registration.userId.toString(),
-        eventId: eventId.toString(),
+        eventId: event._id.toString(),
       });
-      registration.qrCode = qrDataUrl;
+    }
 
-      
-      const buyer = await Participant.findById(registration.userId).select(
-        'firstName lastName email'
+    const updated = await runInTransaction(async (session) => {
+      // Only a registration that is still active and pending can transition; a concurrent decision loses here
+      const reg = await Registration.findOneAndUpdate(
+        { _id: registration._id, eventId: event._id, status: 'Registered', paymentStatus: 'Pending' },
+        { $set: { paymentStatus: status, ...(status === 'Approved' ? { qrCode: qrDataUrl } : {}) } },
+        { new: true, session }
       );
+      if (!reg) {
+        throw new HttpError(400, 'Payment has already been processed');
+      }
+
+      if (status === 'Approved') {
+        if (event.type === 'merchandise' && (reg.merchandiseSelections || []).length > 0) {
+          const shortItem = await deductStock(event._id, reg.merchandiseSelections, session);
+          if (shortItem) {
+            throw new HttpError(400, `Insufficient stock for "${shortItem}". Cannot approve this order.`);
+          }
+        }
+
+        const seats = event.type === 'merchandise' ? 1 : reg.teamSize || 1;
+        const reserved = await reserveSeats(event._id, seats, session, {
+          enforceLimit: event.type === 'normal',
+        });
+        if (!reserved) {
+          throw new HttpError(400, 'Registration limit reached. The event is full, so this payment cannot be approved.');
+        }
+      }
+      return reg;
+    });
+
+    // The decision is committed; a failed email is logged and does not change the result
+    if (status === 'Approved') {
+      const buyer = await Participant.findById(updated.userId).select('firstName lastName email');
       if (buyer) {
         const eventDateStr = event.startDate
           ? new Date(event.startDate).toLocaleDateString('en-IN', {
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })
           : 'TBD';
 
-        await sendTicketEmail(
+        await sendTicketEmailSafe(
           buyer.email,
           { name: event.name, startDate: event.startDate, type: event.type },
-          registration.ticketId,
+          updated.ticketId,
           qrDataUrl,
           {
-            userName:
-              buyer.firstName +
-              (buyer.lastName ? ` ${buyer.lastName}` : ''),
+            userName: buyer.firstName + (buyer.lastName ? ` ${buyer.lastName}` : ''),
             eventDate: eventDateStr,
-            totalAmount: registration.totalAmount,
+            totalAmount: updated.totalAmount,
           }
         );
       }
     }
 
-    
-
-    
-    registration.paymentStatus = status;
-    await registration.save();
-
     res.status(200).json({
       success: true,
       message: `Payment ${status.toLowerCase()} successfully`,
       data: {
-        _id: registration._id,
-        ticketId: registration.ticketId,
-        paymentStatus: registration.paymentStatus,
-        totalAmount: registration.totalAmount,
+        _id: updated._id,
+        ticketId: updated.ticketId,
+        paymentStatus: updated.paymentStatus,
+        totalAmount: updated.totalAmount,
       },
     });
   } catch (error) {
+    if (error instanceof HttpError) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
+
     console.error('Approve/Reject Payment Error:', error);
 
     if (error.kind === 'ObjectId' || error.name === 'CastError') {

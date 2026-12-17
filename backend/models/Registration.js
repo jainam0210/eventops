@@ -48,6 +48,13 @@ const registrationSchema = new mongoose.Schema(
       required: [true, 'Event ID is required'],
     },
 
+    // 'normal' for event registrations (individual or team), 'merchandise' for orders.
+    // Used by the partial unique index below; records created before this field existed have no value.
+    registrationType: {
+      type: String,
+      enum: ['normal', 'merchandise'],
+    },
+
     
     qrCode: {
       type: String,
@@ -131,6 +138,18 @@ const registrationSchema = new mongoose.Schema(
 );
 
 registrationSchema.index({ userId: 1, eventId: 1 });
+
+// At most one active (status 'Registered') event registration per participant per event, enforced by the
+// database so concurrent requests cannot create duplicates. Cancelled registrations are excluded so users
+// can re-register; merchandise orders are excluded because a user may place several orders.
+registrationSchema.index(
+  { userId: 1, eventId: 1 },
+  {
+    name: 'uniq_active_event_registration',
+    unique: true,
+    partialFilterExpression: { status: 'Registered', registrationType: 'normal' },
+  }
+);
 
 registrationSchema.index({ eventId: 1 });
 

@@ -4,6 +4,22 @@ const Registration = require('../models/Registration');
 const Team = require('../models/Team');
 const Message = require('../models/Message');
 const { sendDiscordEventEmbed } = require('../utils/discordWebhook');
+const { runInTransaction } = require('../utils/transaction');
+const { deleteEventsCascade } = require('../utils/cascade');
+const { PAID_TEAM_EVENT_MESSAGE } = require('../utils/registrationRules');
+
+// Internal or ownership fields that ordinary update requests may never change
+const PROTECTED_EVENT_FIELDS = [
+  '_id', 'id', '__v', 'organizerId', 'type', 'registrationCount', 'teamsFormed',
+  'formLocked', 'manualStatusOverride', 'computedStatus', 'createdAt', 'updatedAt',
+];
+
+// Fields an organizer may set while an event is still a Draft (the same fields accepted on creation)
+const DRAFT_EDITABLE_FIELDS = [
+  'name', 'description', 'eligibility', 'registrationDeadline', 'startDate', 'endDate',
+  'registrationLimit', 'tags', 'price', 'upiId', 'formSchema', 'merchandiseConfig',
+  'isTeamEvent', 'minTeamSize', 'maxTeamSize', 'status',
+];
 
 // Creates a new event under the logged-in organizer's account
 const createEvent = async (req, res) => {
@@ -114,6 +130,10 @@ const createEvent = async (req, res) => {
         success: false,
         message: 'Price cannot be negative',
       });
+    }
+
+    if (type === 'normal' && isTeamEvent && Number(price) > 0) {
+      return res.status(400).json({ success: false, message: PAID_TEAM_EVENT_MESSAGE });
     }
 
     
@@ -465,11 +485,7 @@ const updateEvent = async (req, res) => {
 
     const currentStatus = event.status || 'Draft';
     const updates = { ...req.body };
-
-    
-    delete updates.type;
-    delete updates.organizerId;
-    delete updates.registrationCount;
+    for (const field of PROTECTED_EVENT_FIELDS) delete updates[field];
 
     
     const validTransitions = {
@@ -588,6 +604,17 @@ const updateEvent = async (req, res) => {
     }
 
     if (currentStatus === 'Draft') {
+      for (const key of Object.keys(updates)) {
+        if (!DRAFT_EDITABLE_FIELDS.includes(key)) delete updates[key];
+      }
+
+      const nextIsTeamEvent =
+        updates.isTeamEvent !== undefined ? !!updates.isTeamEvent : event.isTeamEvent;
+      const nextPrice = updates.price !== undefined ? Number(updates.price) : event.price;
+      if (event.type === 'normal' && nextIsTeamEvent && nextPrice > 0) {
+        return res.status(400).json({ success: false, message: PAID_TEAM_EVENT_MESSAGE });
+      }
+
       
 
       
@@ -645,10 +672,10 @@ const updateEvent = async (req, res) => {
     }
 
     
-    const updated = await Event.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
-      runValidators: true,
-    }).populate('organizerId', 'firstName lastName email category');
+    // save() (rather than findByIdAndUpdate) runs the schema validators and the pre-save business rules
+    event.set(updates);
+    await event.save();
+    const updated = await event.populate('organizerId', 'firstName lastName email category');
 
     
     if (
@@ -718,15 +745,8 @@ const deleteEvent = async (req, res) => {
     }
 
     
-    const eventTeams = await Team.find({ eventId: req.params.id }).select('_id');
-    const teamIds = eventTeams.map((t) => t._id);
-
-    if (teamIds.length > 0) {
-      await Message.deleteMany({ teamId: { $in: teamIds } });
-    }
-    await Team.deleteMany({ eventId: req.params.id });
-    await Registration.deleteMany({ eventId: req.params.id });
-    await Event.findByIdAndDelete(req.params.id);
+    // Messages, notifications, teams, registrations and the event are removed together or not at all
+    await runInTransaction((session) => deleteEventsCascade([event._id], session));
 
     res.status(200).json({
       success: true,

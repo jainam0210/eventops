@@ -5,14 +5,24 @@ const Event = require('../models/Event');
 const Team = require('../models/Team');
 const { Participant } = require('../utils/userLookup');
 const { generateTicketQR } = require('../utils/qrService');
-const { sendTicketEmail } = require('../utils/emailService');
+const { sendTicketEmailSafe } = require('../utils/emailService');
+const { HttpError, runInTransaction } = require('../utils/transaction');
+const {
+  assertRegistrationOpen,
+  reserveSeats,
+  releaseSeats,
+  totalsByItem,
+  restoreStock,
+  validateFormResponses,
+  lockParticipant,
+  activeMerchandiseQuantity,
+} = require('../utils/registrationRules');
 
 // Registers the logged-in user for an event, or processes a merchandise order
 const registerForEvent = async (req, res) => {
   try {
     const { eventId } = req.params;
     const userId = req.user._id;
-
 
     const event = await Event.findById(eventId);
     if (!event) {
@@ -22,172 +32,79 @@ const registerForEvent = async (req, res) => {
       });
     }
 
+    assertRegistrationOpen(event);
 
-    if (event.status !== 'Published' && event.status !== 'Ongoing') {
-      return res.status(400).json({
-        success: false,
-        message:
-          event.status === 'Draft'
-            ? 'This event has not been published yet. Registration is not open.'
-            : 'Registration is closed.',
-      });
+    // Team events register through the join-code team workflow (POST /api/teams/create|join),
+    // which enforces team membership, size and capacity rules.
+    if (event.type === 'normal' && event.isTeamEvent) {
+      throw new HttpError(400, 'This is a team event. Create or join a team to register.');
     }
-
-
-    if (event.registrationDeadline && new Date() > new Date(event.registrationDeadline)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Registration deadline has passed',
-      });
-    }
-
 
     let totalAmount = 0;
     let merchSelectionsToSave;
-    let teamDataToSave = {};
+    let formResponses;
 
     if (event.type === 'normal') {
-
       const existing = await Registration.findOne({
         userId,
         eventId,
         status: { $ne: 'Cancelled' },
       });
       if (existing) {
-        return res.status(400).json({
-          success: false,
-          message: 'You are already registered for this event',
-        });
+        throw new HttpError(400, 'You are already registered for this event');
       }
 
-
-      let slotsToDecrement = 1;
-      if (event.isTeamEvent) {
-        const { teamName, teamMembers } = req.body;
-
-        if (!teamName || !teamName.trim()) {
-          return res.status(400).json({
-            success: false,
-            message: 'Team name is required for team events',
-          });
-        }
-
-        if (!teamMembers || !Array.isArray(teamMembers) || teamMembers.length === 0) {
-          return res.status(400).json({
-            success: false,
-            message: 'Team members list is required for team events',
-          });
-        }
-
-
-        const teamSize = teamMembers.length;
-
-        if (teamSize < event.minTeamSize || teamSize > event.maxTeamSize) {
-          return res.status(400).json({
-            success: false,
-            message: `Team size must be between ${event.minTeamSize} and ${event.maxTeamSize}. You provided ${teamSize} members.`,
-          });
-        }
-
-        slotsToDecrement = teamSize;
-        teamDataToSave = {
-          teamName: teamName.trim(),
-          teamMembers,
-          teamSize,
-        };
+      // Early feedback only; the authoritative capacity check is the conditional update when the seat is reserved
+      if (event.registrationLimit && (event.registrationCount || 0) + 1 > event.registrationLimit) {
+        throw new HttpError(400, 'Registration limit reached. This event is full.');
       }
 
-
-      if (
-        event.registrationLimit &&
-        (event.registrationCount + slotsToDecrement) > event.registrationLimit
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: event.isTeamEvent
-            ? `Not enough spots for a team of ${slotsToDecrement}. Only ${event.registrationLimit - event.registrationCount} spot(s) remaining.`
-            : 'Registration limit reached. This event is full.',
-        });
-      }
-
+      formResponses = validateFormResponses(event.formSchema, req.body.formResponses);
       totalAmount = event.price || 0;
 
-
-      if (event.price > 0 && !event.isTeamEvent) {
+      if (event.price > 0) {
         const { paymentProof } = req.body;
         if (!paymentProof || typeof paymentProof !== 'string' || !paymentProof.trim()) {
-          return res.status(400).json({
-            success: false,
-            message: 'Payment proof (image) is required for paid events',
-          });
+          throw new HttpError(400, 'Payment proof (image) is required for paid events');
         }
       }
     } else if (event.type === 'merchandise') {
-
       const { merchandiseSelections, paymentReceipt } = req.body;
       if (
         !merchandiseSelections ||
         !Array.isArray(merchandiseSelections) ||
         merchandiseSelections.length === 0
       ) {
-        return res.status(400).json({
-          success: false,
-          message: 'merchandiseSelections array is required for merchandise events',
-        });
+        throw new HttpError(400, 'merchandiseSelections array is required for merchandise events');
       }
-
 
       if (!paymentReceipt || typeof paymentReceipt !== 'string' || !paymentReceipt.trim()) {
-        return res.status(400).json({
-          success: false,
-          message: 'paymentReceipt (Base64 string) is required for merchandise purchases',
-        });
+        throw new HttpError(400, 'paymentReceipt (Base64 string) is required for merchandise purchases');
       }
 
-
-      const totalQty = merchandiseSelections.reduce((s, m) => s + (m.quantity || 1), 0);
-      if (event.merchandiseConfig.purchaseLimit && totalQty > event.merchandiseConfig.purchaseLimit) {
-        return res.status(400).json({
-          success: false,
-          message: `Purchase limit is ${event.merchandiseConfig.purchaseLimit} items per user`,
-        });
-      }
-
-
-
-
+      const items = (event.merchandiseConfig && event.merchandiseConfig.items) || [];
       merchSelectionsToSave = [];
 
       for (const sel of merchandiseSelections) {
-        const { itemName, variant, quantity = 1 } = sel;
+        const { itemName, variant } = sel || {};
+        const quantity = sel && sel.quantity !== undefined ? Number(sel.quantity) : 1;
 
-
-        const itemConfig = event.merchandiseConfig.items.find(
-          (i) => i.name === itemName
-        );
-        if (!itemConfig) {
-          return res.status(400).json({
-            success: false,
-            message: `Merchandise item "${itemName}" not found in this event`,
-          });
+        if (!Number.isInteger(quantity) || quantity < 1) {
+          throw new HttpError(400, `Quantity for "${itemName}" must be a whole number of at least 1`);
         }
 
+        const itemConfig = items.find((i) => i.name === itemName);
+        if (!itemConfig) {
+          throw new HttpError(400, `Merchandise item "${itemName}" not found in this event`);
+        }
 
         if (itemConfig.variants.length > 0 && variant) {
           if (!itemConfig.variants.includes(variant)) {
-            return res.status(400).json({
-              success: false,
-              message: `Variant "${variant}" not available for "${itemName}". Available: ${itemConfig.variants.join(', ')}`,
-            });
+            throw new HttpError(
+              400,
+              `Variant "${variant}" not available for "${itemName}". Available: ${itemConfig.variants.join(', ')}`
+            );
           }
-        }
-
-
-        if (itemConfig.stock < quantity) {
-          return res.status(400).json({
-            success: false,
-            message: `Insufficient stock for "${itemName}"${variant ? ` (${variant})` : ''}. Only ${itemConfig.stock} left.`,
-          });
         }
 
         merchSelectionsToSave.push({
@@ -199,46 +116,48 @@ const registerForEvent = async (req, res) => {
 
         totalAmount += itemConfig.price * quantity;
       }
-    }
 
+      // Stock is tracked per item, so quantities of the same item (e.g. different variants) are summed.
+      // Stock is only deducted when the organizer approves the order.
+      for (const [name, qty] of totalsByItem(merchSelectionsToSave)) {
+        const itemConfig = items.find((i) => i.name === name);
+        if (itemConfig.stock < qty) {
+          throw new HttpError(400, `Insufficient stock for "${name}". Only ${itemConfig.stock} left.`);
+        }
+      }
+
+      // The purchase limit applies per user per event, across all of the user's active (pending or approved) orders
+      const purchaseLimit = event.merchandiseConfig.purchaseLimit;
+      if (purchaseLimit) {
+        const orderQty = merchSelectionsToSave.reduce((sum, s) => sum + s.quantity, 0);
+        // Early check; re-checked inside the order transaction below
+        const previousQty = await activeMerchandiseQuantity(userId, event._id);
+        if (previousQty + orderQty > purchaseLimit) {
+          throw new HttpError(
+            400,
+            `Purchase limit is ${purchaseLimit} items per user` +
+              (previousQty > 0 ? ` (you already have ${previousQty} in active orders)` : '')
+          );
+        }
+      }
+    }
 
     const ticketId = uuidv4();
 
-
     const isPaidNormal = event.type === 'normal' && (event.price || 0) > 0;
     const needsApproval = event.type === 'merchandise' || isPaidNormal;
-
-
-    let qrDataUrl = null;
-    if (!needsApproval) {
-      qrDataUrl = await generateTicketQR({
-        ticketId,
-        userId: userId.toString(),
-        eventId: eventId.toString(),
-      });
-    }
-
 
     const registrationData = {
       ticketId,
       userId,
       eventId,
+      registrationType: event.type,
       status: 'Registered',
       totalAmount,
     };
 
-
-    if (qrDataUrl) {
-      registrationData.qrCode = qrDataUrl;
-    }
-
-    if (event.type === 'normal' && req.body.formResponses) {
-      registrationData.formResponses = req.body.formResponses;
-    }
-    if (event.type === 'normal' && teamDataToSave.teamName) {
-      registrationData.teamName = teamDataToSave.teamName;
-      registrationData.teamMembers = teamDataToSave.teamMembers;
-      registrationData.teamSize = teamDataToSave.teamSize;
+    if (event.type === 'normal') {
+      registrationData.formResponses = formResponses;
     }
     if (event.type === 'merchandise') {
       registrationData.merchandiseSelections = merchSelectionsToSave;
@@ -250,46 +169,71 @@ const registerForEvent = async (req, res) => {
       registrationData.paymentStatus = 'Pending';
     }
 
-    const registration = await Registration.create(registrationData);
+    let registration;
+    let qrDataUrl = null;
 
+    const purchaseLimit =
+      event.type === 'merchandise' ? event.merchandiseConfig.purchaseLimit : undefined;
 
-    if (!needsApproval) {
-
-      const incrementBy = teamDataToSave.teamSize || 1;
-
-
-
-      const updateFields = { $inc: { registrationCount: incrementBy } };
-      if (event.status === 'Published' && (event.registrationCount || 0) === 0) {
-        updateFields.$set = { formLocked: true };
-      }
-      await Event.findByIdAndUpdate(eventId, updateFields);
-    }
-
-
-    if (!needsApproval) {
-      const user = await Participant.findById(userId).select('firstName lastName email');
-      const eventDateStr = event.startDate
-        ? new Date(event.startDate).toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        })
-        : 'TBD';
-
-      await sendTicketEmail(
-        user.email,
-        { name: event.name, startDate: event.startDate, type: event.type },
-        ticketId,
-        qrDataUrl,
-        {
-          userName: user.firstName + (user.lastName ? ` ${user.lastName}` : ''),
-          eventDate: eventDateStr,
-          totalAmount,
+    if (needsApproval && purchaseLimit) {
+      // Serialize this participant's orders so concurrent orders cannot jointly exceed the per-user limit
+      const orderQty = merchSelectionsToSave.reduce((sum, s) => sum + s.quantity, 0);
+      registration = await runInTransaction(async (session) => {
+        await lockParticipant(userId, session);
+        const previousQty = await activeMerchandiseQuantity(userId, event._id, session);
+        if (previousQty + orderQty > purchaseLimit) {
+          throw new HttpError(
+            400,
+            `Purchase limit is ${purchaseLimit} items per user (you already have ${previousQty} in active orders)`
+          );
         }
-      );
-    }
+        const [created] = await Registration.create([registrationData], { session });
+        return created;
+      });
+    } else if (needsApproval) {
+      // No seat or stock is allocated until the organizer approves the payment
+      registration = await Registration.create(registrationData);
+    } else {
+      qrDataUrl = await generateTicketQR({
+        ticketId,
+        userId: userId.toString(),
+        eventId: eventId.toString(),
+      });
+      registrationData.qrCode = qrDataUrl;
 
+      // The registration and the seat reservation commit together or not at all
+      registration = await runInTransaction(async (session) => {
+        const [created] = await Registration.create([registrationData], { session });
+        const reserved = await reserveSeats(event._id, 1, session);
+        if (!reserved) {
+          throw new HttpError(400, 'Registration limit reached. This event is full.');
+        }
+        return created;
+      });
+
+      const user = await Participant.findById(userId).select('firstName lastName email');
+      if (user) {
+        const eventDateStr = event.startDate
+          ? new Date(event.startDate).toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })
+          : 'TBD';
+
+        await sendTicketEmailSafe(
+          user.email,
+          { name: event.name, startDate: event.startDate, type: event.type },
+          ticketId,
+          qrDataUrl,
+          {
+            userName: user.firstName + (user.lastName ? ` ${user.lastName}` : ''),
+            eventDate: eventDateStr,
+            totalAmount,
+          }
+        );
+      }
+    }
 
     const responseMessage =
       event.type === 'merchandise'
@@ -316,6 +260,18 @@ const registerForEvent = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error instanceof HttpError) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
+
+    // Duplicate key on the active-registration unique index: a concurrent request registered first
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'You are already registered for this event',
+      });
+    }
+
     console.error('Register For Event Error:', error);
 
     if (error.kind === 'ObjectId' || error.name === 'CastError') {
@@ -423,7 +379,9 @@ const getRegistrationById = async (req, res) => {
   }
 };
 
-// Cancels a registration and reverses slot counts; for team events cancels all members
+// Cancels a registration and releases only what it actually held: a seat if one was allocated and
+// merchandise stock if it was deducted. For team registrations the leader cancels every member.
+// 'Refunded' is only an application status label for a cancelled approved payment; no money is moved.
 const cancelRegistration = async (req, res) => {
   try {
     const registration = await Registration.findById(req.params.id);
@@ -445,7 +403,6 @@ const cancelRegistration = async (req, res) => {
     const isOwner = registration.userId.toString() === req.user._id.toString();
     const isAdmin = req.user.role === 'admin';
 
-
     if (registration.teamId) {
       const team = await Team.findById(registration.teamId);
       const isLeader = team && team.leaderId.toString() === req.user._id.toString();
@@ -457,31 +414,40 @@ const cancelRegistration = async (req, res) => {
         });
       }
 
+      const cancelledCount = await runInTransaction(async (session) => {
+        const active = await Registration.find({
+          teamId: registration.teamId,
+          status: { $ne: 'Cancelled' },
+        }).session(session);
+        if (active.length === 0) {
+          throw new HttpError(400, 'Registration is already cancelled');
+        }
 
-      const teamRegistrations = await Registration.find({
-        teamId: team._id,
-        status: { $ne: 'Cancelled' },
+        for (const reg of active) {
+          const result = await Registration.updateOne(
+            { _id: reg._id, status: reg.status, paymentStatus: reg.paymentStatus },
+            {
+              $set: {
+                status: 'Cancelled',
+                ...(reg.paymentStatus === 'Approved' ? { paymentStatus: 'Refunded' } : {}),
+              },
+            },
+            { session }
+          );
+          if (result.modifiedCount !== 1) {
+            throw new HttpError(409, 'Registration was modified concurrently. Please retry.');
+          }
+        }
+
+        // Every completed-team registration holds one seat (reserved when the team completed)
+        await releaseSeats(registration.eventId, active.length, session, { teams: 1 });
+
+        // Free the members so they can form or join another team for this event
+        if (team) {
+          await Team.updateOne({ _id: team._id }, { $set: { members: [] } }, { session });
+        }
+        return active.length;
       });
-
-      let cancelledCount = 0;
-      for (const reg of teamRegistrations) {
-        reg.status = 'Cancelled';
-        if (reg.paymentStatus === 'Approved' || reg.paymentStatus === 'Pending') {
-          reg.paymentStatus = 'Refunded';
-        }
-        await reg.save();
-        cancelledCount++;
-      }
-
-
-      const event = await Event.findById(registration.eventId);
-      if (event) {
-        event.registrationCount = Math.max(0, (event.registrationCount || 0) - cancelledCount);
-        if (event.teamsFormed > 0) {
-          event.teamsFormed = Math.max(0, event.teamsFormed - 1);
-        }
-        await event.save();
-      }
 
       return res.status(200).json({
         success: true,
@@ -494,7 +460,6 @@ const cancelRegistration = async (req, res) => {
       });
     }
 
-
     if (!isOwner && !isAdmin) {
       return res.status(403).json({
         success: false,
@@ -502,49 +467,46 @@ const cancelRegistration = async (req, res) => {
       });
     }
 
+    const event = await Event.findById(registration.eventId).select('type price');
 
-    registration.status = 'Cancelled';
-
-    if (registration.paymentStatus === 'Approved' || registration.paymentStatus === 'Pending') {
-      registration.paymentStatus = 'Refunded';
-    }
-    await registration.save();
-
-
-
-
-    const needsApproval =
-      (registration.merchandiseSelections && registration.merchandiseSelections.length > 0) ||
-      registration.paymentProof;
-
-    const wasApproved = registration.paymentStatus === 'Refunded';
-    const shouldDecrement = !needsApproval || wasApproved;
-
-    if (shouldDecrement) {
-      const decrementBy = registration.teamSize || 1;
-      await Event.findByIdAndUpdate(registration.eventId, {
-        $inc: { registrationCount: -decrementBy },
-      });
-    }
-
-
-    if (
-      registration.merchandiseSelections &&
-      registration.merchandiseSelections.length > 0 &&
-      wasApproved
-    ) {
-      for (const sel of registration.merchandiseSelections) {
-        await Event.findOneAndUpdate(
-          {
-            _id: registration.eventId,
-            'merchandiseConfig.items.name': sel.itemName,
-          },
-          {
-            $inc: { 'merchandiseConfig.items.$.stock': sel.quantity },
-          }
-        );
+    await runInTransaction(async (session) => {
+      // Read the state being cancelled inside the transaction, before anything is changed
+      const current = await Registration.findById(registration._id).session(session);
+      if (!current || current.status === 'Cancelled') {
+        throw new HttpError(400, 'Registration is already cancelled');
       }
-    }
+
+      const priorPaymentStatus = current.paymentStatus;
+      const isMerchandise = (current.merchandiseSelections || []).length > 0;
+      const isPaidIndividual =
+        !isMerchandise &&
+        ((event && event.type === 'normal' && (event.price || 0) > 0) || !!current.paymentProof);
+      const requiresApproval = isMerchandise || isPaidIndividual;
+
+      const seatAllocated = !requiresApproval || priorPaymentStatus === 'Approved';
+      const stockDeducted = isMerchandise && priorPaymentStatus === 'Approved';
+
+      const result = await Registration.updateOne(
+        { _id: current._id, status: current.status, paymentStatus: priorPaymentStatus },
+        {
+          $set: {
+            status: 'Cancelled',
+            ...(priorPaymentStatus === 'Approved' ? { paymentStatus: 'Refunded' } : {}),
+          },
+        },
+        { session }
+      );
+      if (result.modifiedCount !== 1) {
+        throw new HttpError(409, 'Registration was modified concurrently. Please retry.');
+      }
+
+      if (seatAllocated) {
+        await releaseSeats(current.eventId, current.teamSize || 1, session);
+      }
+      if (stockDeducted) {
+        await restoreStock(current.eventId, current.merchandiseSelections, session);
+      }
+    });
 
     res.status(200).json({
       success: true,
@@ -552,10 +514,14 @@ const cancelRegistration = async (req, res) => {
       data: {
         _id: registration._id,
         ticketId: registration.ticketId,
-        status: registration.status,
+        status: 'Cancelled',
       },
     });
   } catch (error) {
+    if (error instanceof HttpError) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
+
     console.error('Cancel Registration Error:', error);
 
     if (error.kind === 'ObjectId' || error.name === 'CastError') {

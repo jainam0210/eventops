@@ -5,7 +5,85 @@ const Message = require('../models/Message');
 const { Participant } = require('../utils/userLookup');
 const { v4: uuidv4 } = require('uuid');
 const { generateTicketQR } = require('../utils/qrService');
-const { sendTicketEmail } = require('../utils/emailService');
+const { sendTicketEmailSafe } = require('../utils/emailService');
+const { HttpError, runInTransaction } = require('../utils/transaction');
+const {
+  PAID_TEAM_EVENT_MESSAGE,
+  isPaidTeamEvent,
+  assertRegistrationOpen,
+  reserveSeats,
+  validateFormResponses,
+  lockParticipant,
+} = require('../utils/registrationRules');
+
+// Applies the registration rules shared by team creation and joining. Returns the event.
+const loadTeamEvent = async (eventId) => {
+  const event = await Event.findById(eventId);
+  if (!event) throw new HttpError(404, 'Event not found');
+  if (!event.isTeamEvent) throw new HttpError(400, 'This event does not support team registration');
+  assertRegistrationOpen(event);
+  if (isPaidTeamEvent(event)) throw new HttpError(400, PAID_TEAM_EVENT_MESSAGE);
+  return event;
+};
+
+// Rejects a participant who is already in a team, or already registered, for the event
+// When given a session (inside a transaction, after lockParticipant) this is the authoritative check;
+// without one it only gives early feedback.
+const assertNotAlreadyParticipating = async (eventId, userId, session = null) => {
+  const existingTeam = await Team.findOne({ eventId, members: userId }).session(session);
+  if (existingTeam) {
+    throw new HttpError(400, `You are already in team "${existingTeam.name}" for this event`);
+  }
+  const existingRegistration = await Registration.findOne({
+    userId,
+    eventId,
+    status: { $ne: 'Cancelled' },
+  }).session(session);
+  if (existingRegistration) {
+    throw new HttpError(400, 'You are already registered for this event');
+  }
+};
+
+// Sends ticket emails after a team registration has been committed; failures are logged only
+const sendTeamTicketEmails = async (tickets, event) => {
+  const eventDateStr = event.startDate
+    ? new Date(event.startDate).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : 'TBD';
+  for (const t of tickets) {
+    await sendTicketEmailSafe(
+      t.email,
+      { name: event.name, startDate: event.startDate, type: event.type },
+      t.ticketId,
+      t.qrDataUrl,
+      { userName: t.userName, eventDate: eventDateStr, totalAmount: event.price || 0 }
+    );
+  }
+};
+
+const sendTeamError = (res, error, label) => {
+  if (error instanceof HttpError) {
+    return res.status(error.status).json({ success: false, message: error.message });
+  }
+  console.error(`${label} Error:`, error);
+  if (error.code === 11000) {
+    return res.status(400).json({
+      success: false,
+      message: 'A team with this name already exists for this event',
+    });
+  }
+  if (error.kind === 'ObjectId' || error.name === 'CastError') {
+    return res.status(400).json({ success: false, message: 'Invalid event ID format' });
+  }
+  return res.status(500).json({
+    success: false,
+    message: `Server error while ${label === 'Create Team' ? 'creating' : 'joining'} team`,
+    error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+  });
+};
 
 // Creates a new team for a team event and returns the join code to share with members
 const createTeam = async (req, res) => {
@@ -13,60 +91,38 @@ const createTeam = async (req, res) => {
     const { eventId, teamName, targetSize, formResponses } = req.body;
     const userId = req.user._id;
 
-    
-    if (!eventId || !teamName || !teamName.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: 'eventId and teamName are required',
-      });
+    if (!eventId || !teamName || typeof teamName !== 'string' || !teamName.trim()) {
+      throw new HttpError(400, 'eventId and teamName are required');
     }
 
-    
-    const event = await Event.findById(eventId);
-    if (!event) {
-      return res.status(404).json({
-        success: false,
-        message: 'Event not found',
-      });
-    }
+    const event = await loadTeamEvent(eventId);
+    await assertNotAlreadyParticipating(event._id, userId);
 
-    
-    if (event.status === 'Completed' || event.status === 'Closed') {
-      return res.status(400).json({
-        success: false,
-        message: 'Registration is closed.',
-      });
-    }
-
-    if (!event.isTeamEvent) {
-      return res.status(400).json({
-        success: false,
-        message: 'This event does not support team registration',
-      });
-    }
-
-    
-    const existingTeam = await Team.findOne({
-      eventId,
-      members: userId,
-    });
-    if (existingTeam) {
-      return res.status(400).json({
-        success: false,
-        message: `You are already in team "${existingTeam.name}" for this event`,
-      });
-    }
-
-    
     const resolvedTargetSize = Number(targetSize);
-    if (!resolvedTargetSize || resolvedTargetSize < event.minTeamSize || resolvedTargetSize > event.maxTeamSize) {
-      return res.status(400).json({
-        success: false,
-        message: `Target team size must be between ${event.minTeamSize} and ${event.maxTeamSize}`,
-      });
+    if (
+      !Number.isInteger(resolvedTargetSize) ||
+      resolvedTargetSize < event.minTeamSize ||
+      resolvedTargetSize > event.maxTeamSize
+    ) {
+      throw new HttpError(
+        400,
+        `Target team size must be between ${event.minTeamSize} and ${event.maxTeamSize}`
+      );
     }
 
-    
+    // Early feedback only; seats are reserved atomically when the team completes
+    if (
+      event.registrationLimit &&
+      (event.registrationCount || 0) + resolvedTargetSize > event.registrationLimit
+    ) {
+      throw new HttpError(
+        400,
+        `Not enough spots for a team of ${resolvedTargetSize}. Only ${Math.max(0, event.registrationLimit - (event.registrationCount || 0))} spot(s) remaining.`
+      );
+    }
+
+    const cleanFormResponses = validateFormResponses(event.formSchema, formResponses);
+
     let joinCode;
     let codeExists = true;
     while (codeExists) {
@@ -74,23 +130,33 @@ const createTeam = async (req, res) => {
       codeExists = await Team.findOne({ joinCode });
     }
 
-    
-    const team = await Team.create({
-      name: teamName.trim(),
-      eventId,
-      leaderId: userId,
-      members: [userId],
-      targetSize: resolvedTargetSize,
-      joinCode,
-      formResponses: formResponses || {},
+    const { team, tickets } = await runInTransaction(async (session) => {
+      // Serializes this participant's concurrent team requests, then re-checks one team per event
+      await lockParticipant(userId, session);
+      await assertNotAlreadyParticipating(event._id, userId, session);
+      const [created] = await Team.create(
+        [
+          {
+            name: teamName.trim(),
+            eventId: event._id,
+            leaderId: userId,
+            members: [userId],
+            targetSize: resolvedTargetSize,
+            joinCode,
+            formResponses: cleanFormResponses,
+          },
+        ],
+        { session }
+      );
+      let issued = [];
+      if (created.members.length === created.targetSize) {
+        issued = await completeTeamRegistration(created, event, session);
+      }
+      return { team: created, tickets: issued };
     });
 
-    
-    if (team.members.length === team.targetSize) {
-      await completeTeamRegistration(team, event);
-    }
+    await sendTeamTicketEmails(tickets, event);
 
-    
     const populated = await Team.findById(team._id)
       .populate('leaderId', 'firstName lastName email')
       .populate('members', 'firstName lastName email')
@@ -103,28 +169,7 @@ const createTeam = async (req, res) => {
       joinCode: team.joinCode,
     });
   } catch (error) {
-    console.error('Create Team Error:', error);
-
-    
-    if (error.code === 11000) {
-      return res.status(400).json({
-        success: false,
-        message: 'A team with this name already exists for this event',
-      });
-    }
-
-    if (error.kind === 'ObjectId' || error.name === 'CastError') {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid event ID format',
-      });
-    }
-
-    res.status(500).json({
-      success: false,
-      message: 'Server error while creating team',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
-    });
+    return sendTeamError(res, error, 'Create Team');
   }
 };
 
@@ -134,88 +179,51 @@ const joinTeam = async (req, res) => {
     const { eventId, joinCode } = req.body;
     const userId = req.user._id;
 
-    
     if (!eventId || !joinCode) {
-      return res.status(400).json({
-        success: false,
-        message: 'eventId and joinCode are required',
-      });
+      throw new HttpError(400, 'eventId and joinCode are required');
     }
 
-    
-    const event = await Event.findById(eventId);
-    if (!event) {
-      return res.status(404).json({
-        success: false,
-        message: 'Event not found',
-      });
-    }
+    const event = await loadTeamEvent(eventId);
 
-    
-    if (event.status === 'Completed' || event.status === 'Closed') {
-      return res.status(400).json({
-        success: false,
-        message: 'Registration is closed.',
-      });
-    }
-
-    if (!event.isTeamEvent) {
-      return res.status(400).json({
-        success: false,
-        message: 'This event does not support team registration',
-      });
-    }
-
-    
-    const team = await Team.findOne({ eventId, joinCode });
+    const team = await Team.findOne({ eventId: event._id, joinCode });
     if (!team) {
-      return res.status(404).json({
-        success: false,
-        message: 'No team found with this join code for the specified event',
-      });
+      throw new HttpError(404, 'No team found with this join code for the specified event');
     }
 
-    
-    const existingTeam = await Team.findOne({
-      eventId,
-      members: userId,
-    });
-    if (existingTeam) {
-      return res.status(400).json({
-        success: false,
-        message: `You are already in team "${existingTeam.name}" for this event`,
-      });
-    }
+    await assertNotAlreadyParticipating(event._id, userId);
 
-    
-    if (team.members.length >= event.maxTeamSize) {
-      return res.status(400).json({
-        success: false,
-        message: `Team "${team.name}" is full (max ${event.maxTeamSize} members)`,
-      });
-    }
-
-    
     if (team.isComplete) {
-      return res.status(400).json({
-        success: false,
-        message: `Team "${team.name}" is already fully registered`,
-      });
+      throw new HttpError(400, `Team "${team.name}" is already fully registered`);
     }
 
-    
-    team.members.push(userId);
-    await team.save();
+    const { updatedTeam, tickets } = await runInTransaction(async (session) => {
+      await lockParticipant(userId, session);
+      await assertNotAlreadyParticipating(event._id, userId, session);
+      // Conditional push: concurrent joins cannot take the team past its target size
+      const joined = await Team.findOneAndUpdate(
+        {
+          _id: team._id,
+          isComplete: false,
+          members: { $ne: userId },
+          $expr: { $lt: [{ $size: '$members' }, '$targetSize'] },
+        },
+        { $push: { members: userId } },
+        { new: true, session }
+      );
+      if (!joined) {
+        throw new HttpError(400, `Team "${team.name}" is full`);
+      }
+      let issued = [];
+      if (joined.members.length === joined.targetSize) {
+        issued = await completeTeamRegistration(joined, event, session);
+      }
+      return { updatedTeam: joined, tickets: issued };
+    });
 
-    
-    let teamCompleted = false;
-    if (team.members.length === team.targetSize) {
-      await completeTeamRegistration(team, event);
-      teamCompleted = true;
-    }
+    await sendTeamTicketEmails(tickets, event);
+    const teamCompleted = tickets.length > 0 || updatedTeam.members.length === updatedTeam.targetSize;
 
-    
-    const populated = await Team.findById(team._id)
+    const populated = await Team.findById(updatedTeam._id)
       .populate('leaderId', 'firstName lastName email')
       .populate('members', 'firstName lastName email')
       .populate('eventId', 'name minTeamSize maxTeamSize');
@@ -223,26 +231,13 @@ const joinTeam = async (req, res) => {
     res.status(200).json({
       success: true,
       message: teamCompleted
-        ? `Team "${team.name}" is now complete! Tickets have been generated for all ${team.targetSize} members.`
-        : `You have joined team "${team.name}" successfully! (${team.members.length}/${team.targetSize} members)`,
+        ? `Team "${updatedTeam.name}" is now complete! Tickets have been generated for all ${updatedTeam.targetSize} members.`
+        : `You have joined team "${updatedTeam.name}" successfully! (${updatedTeam.members.length}/${updatedTeam.targetSize} members)`,
       data: populated,
       teamCompleted,
     });
   } catch (error) {
-    console.error('Join Team Error:', error);
-
-    if (error.kind === 'ObjectId' || error.name === 'CastError') {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid event ID format',
-      });
-    }
-
-    res.status(500).json({
-      success: false,
-      message: 'Server error while joining team',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
-    });
+    return sendTeamError(res, error, 'Join Team');
   }
 };
 
@@ -358,33 +353,34 @@ const getTeamMessages = async (req, res) => {
   }
 };
 
-// Generates registrations, QR codes, and sends ticket emails for every team member
-const completeTeamRegistration = async (team, event) => {
-  
-  team.isComplete = true;
-  await team.save();
-
-  const memberNames = [];
-
-  
-  const members = await Participant.find({ _id: { $in: team.members } }).select(
-    'firstName lastName email'
+// Creates a registration and QR code for every member and reserves their seats, inside the caller's
+// transaction. If the event lacks capacity the whole team completion (including the last join) is rolled back.
+// Returns ticket details for emails to be sent after the transaction commits.
+const completeTeamRegistration = async (team, event, session) => {
+  const marked = await Team.updateOne(
+    { _id: team._id, isComplete: false },
+    { $set: { isComplete: true } },
+    { session }
   );
-
-  for (const member of members) {
-    memberNames.push(
-      `${member.firstName || ''}${member.lastName ? ' ' + member.lastName : ''}`.trim()
-    );
+  if (marked.modifiedCount !== 1) {
+    throw new HttpError(409, 'Team registration is already complete');
   }
 
-  
+  const members = await Participant.find({ _id: { $in: team.members } })
+    .select('firstName lastName email')
+    .session(session);
+
+  const fullName = (m) => `${m.firstName || ''}${m.lastName ? ' ' + m.lastName : ''}`.trim();
+  const memberNames = members.map(fullName);
+
+  const docs = [];
+  const tickets = [];
   for (const member of members) {
-    
     const existing = await Registration.findOne({
       userId: member._id,
       eventId: event._id,
       status: { $ne: 'Cancelled' },
-    });
+    }).session(session);
     if (existing) continue;
 
     const ticketId = uuidv4();
@@ -394,10 +390,11 @@ const completeTeamRegistration = async (team, event) => {
       eventId: event._id.toString(),
     });
 
-    await Registration.create({
+    docs.push({
       ticketId,
       userId: member._id,
       eventId: event._id,
+      registrationType: 'normal',
       qrCode: qrDataUrl,
       status: 'Registered',
       totalAmount: event.price || 0,
@@ -407,37 +404,20 @@ const completeTeamRegistration = async (team, event) => {
       teamId: team._id,
       formResponses: team.formResponses || {},
     });
-
-    
-    const eventDateStr = event.startDate
-      ? new Date(event.startDate).toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        })
-      : 'TBD';
-
-    const userName = `${member.firstName || ''}${member.lastName ? ' ' + member.lastName : ''}`.trim();
-
-    await sendTicketEmail(
-      member.email,
-      { name: event.name, startDate: event.startDate, type: event.type },
-      ticketId,
-      qrDataUrl,
-      {
-        userName,
-        eventDate: eventDateStr,
-        totalAmount: event.price || 0,
-      }
-    );
+    tickets.push({ email: member.email, userName: fullName(member), ticketId, qrDataUrl });
   }
 
-  
-  const updateFields = { $inc: { registrationCount: team.targetSize, teamsFormed: 1 } };
-  if (event.status === 'Published' && (event.registrationCount || 0) === 0) {
-    updateFields.$set = { formLocked: true };
+  if (docs.length > 0) {
+    await Registration.insertMany(docs, { session });
   }
-  await Event.findByIdAndUpdate(event._id, updateFields);
+
+  const reserved = await reserveSeats(event._id, docs.length, session);
+  if (!reserved) {
+    throw new HttpError(400, `Not enough spots left for a team of ${docs.length}. The event is full.`);
+  }
+  await Event.updateOne({ _id: event._id }, { $inc: { teamsFormed: 1 } }, { session });
+
+  return tickets;
 };
 
 // Returns all teams for an event with member details for the organizer dashboard

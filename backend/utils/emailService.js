@@ -155,4 +155,17 @@ const sendRegistrationEmail = async ({
   );
 };
 
-module.exports = { sendTicketEmail, sendRegistrationEmail };
+// Sends a ticket email without letting a delivery failure propagate: callers use this after the
+// registration has already been committed, so an SMTP problem must not turn success into an error.
+// Calls through module.exports so tests can replace sendTicketEmail.
+const sendTicketEmailSafe = async (...args) => {
+  try {
+    await module.exports.sendTicketEmail(...args);
+    return true;
+  } catch (error) {
+    console.error(`[Email] Ticket email for ticket ${args[2]} was not delivered: ${error.message}`);
+    return false;
+  }
+};
+
+module.exports = { sendTicketEmail, sendRegistrationEmail, sendTicketEmailSafe };

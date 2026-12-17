@@ -231,12 +231,19 @@ eventSchema.virtual('computedStatus').get(function () {
 });
 
 // Validates form schema and merchandise config before saving an event document
+// Builds a Mongoose ValidationError so callers report pre-save rule violations as 400 responses
+const hookValidationError = (message) => {
+  const error = new mongoose.Error.ValidationError();
+  error.addError('event', new mongoose.Error.ValidatorError({ message, path: 'event' }));
+  return error;
+};
+
 eventSchema.pre('save', async function () {
   
   if (this.type === 'normal' && this.formSchema && this.formSchema.length > 0) {
     for (const field of this.formSchema) {
       if (field.fieldType === 'dropdown' && (!field.options || field.options.length === 0)) {
-        throw new Error(
+        throw hookValidationError(
           `Dropdown field "${field.label}" must have at least one option`
         );
       }
@@ -250,7 +257,7 @@ eventSchema.pre('save', async function () {
       !this.merchandiseConfig.items ||
       this.merchandiseConfig.items.length === 0
     ) {
-      throw new Error(
+      throw hookValidationError(
         'Merchandise events must have at least one item in merchandiseConfig.items'
       );
     }
@@ -259,10 +266,10 @@ eventSchema.pre('save', async function () {
   
   if (this.isTeamEvent) {
     if (!this.minTeamSize || !this.maxTeamSize) {
-      throw new Error('Team events must specify minTeamSize and maxTeamSize');
+      throw hookValidationError('Team events must specify minTeamSize and maxTeamSize');
     }
     if (this.minTeamSize > this.maxTeamSize) {
-      throw new Error('minTeamSize cannot be greater than maxTeamSize');
+      throw hookValidationError('minTeamSize cannot be greater than maxTeamSize');
     }
   }
 });
