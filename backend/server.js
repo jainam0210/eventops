@@ -38,6 +38,12 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Connects to MongoDB and exits the process if the connection fails
 const connectDB = async () => {
   try {
+    if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
+      console.error('❌ ERROR: JWT_SECRET is not defined in environment variables');
+      console.error('Set JWT_SECRET to a long random string in backend/.env before starting the server');
+      process.exit(1);
+    }
+
     
     if (!process.env.MONGO_URI) {
       console.error('❌ ERROR: MONGO_URI is not defined in environment variables');
@@ -50,6 +56,14 @@ const connectDB = async () => {
 
     console.log('✅ MongoDB Connected:', conn.connection.host);
     console.log(`📊 Database: ${conn.connection.name}`);
+
+    // Registration, payment, cancellation and deletion workflows use multi-document transactions,
+    // which MongoDB only supports on replica sets and sharded clusters (Atlas qualifies).
+    const hello = await conn.connection.db.admin().command({ hello: 1 });
+    if (!hello.setName && hello.msg !== 'isdbgrid') {
+      console.error('⚠️  MongoDB is a standalone server: transactional workflows (registration, payment approval,');
+      console.error('   cancellation, team completion, deletion) will fail. Use a replica set or MongoDB Atlas.');
+    }
   } catch (error) {
     console.error('❌ MongoDB Connection Error:', error.message);
     console.error('Full Error:', error);
@@ -57,7 +71,7 @@ const connectDB = async () => {
   }
 };
 
-connectDB();
+
 
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
@@ -110,15 +124,23 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, () => {
-  console.log('================================================');
-  console.log(`🚀 Server running in ${process.env.NODE_ENV || 'development'} mode`);
-  console.log(`📡 Server listening on port ${PORT}`);
-  console.log(`🔗 API Base URL: http://localhost:${PORT}`);
-  console.log(`🔐 Auth Endpoints: http://localhost:${PORT}/api/auth`);
-  console.log(`🔌 Socket.io ready on ws://localhost:${PORT}`);
-  console.log('================================================');
-});
+// Starts the server only when run directly (node server.js); tests import the app without side effects
+const start = async () => {
+  await connectDB();
+  server.listen(PORT, () => {
+    console.log('================================================');
+    console.log(`🚀 Server running in ${process.env.NODE_ENV || 'development'} mode`);
+    console.log(`📡 Server listening on port ${PORT}`);
+    console.log(`🔗 API Base URL: http://localhost:${PORT}`);
+    console.log(`🔐 Auth Endpoints: http://localhost:${PORT}/api/auth`);
+    console.log(`🔌 Socket.io ready on ws://localhost:${PORT}`);
+    console.log('================================================');
+  });
+};
+
+if (require.main === module) {
+  start();
+}
 
 process.on('SIGINT', async () => {
   console.log('\n⚠️  SIGINT signal received: closing HTTP server');
@@ -146,4 +168,4 @@ process.on('SIGTERM', async () => {
   }
 });
 
-module.exports = app;
+module.exports = { app, server, io };

@@ -1,10 +1,52 @@
 #!/bin/bash
 # =============================================================================
-# API Test Script — Felicity Event Management System
-# Usage: chmod +x scripts/testAPIs.sh && ./scripts/testAPIs.sh
+# API Smoke Test Script — EventOps
+#
+# Runs against a locally running backend that is connected to a DISPOSABLE database.
+# It never reads backend/.env. Every value must be supplied explicitly:
+#
+#   SMOKE_BASE_URL=http://localhost:5000 \
+#   SMOKE_MONGO_URI=mongodb://127.0.0.1:27017/eventops_smoke_test \
+#   SMOKE_CONFIRM_DISPOSABLE_DB=yes \
+#   SMOKE_ADMIN_EMAIL=<seeded admin email> SMOKE_ADMIN_PASSWORD=<seeded admin password> \
+#   ./scripts/testAPIs.sh
+#
+# The backend under test must be started with MONGO_URI set to the same SMOKE_MONGO_URI.
+# Records created by this run carry a unique run id; cleanup deletes only those exact records.
 # =============================================================================
 
-BASE="http://localhost:5000"
+fail_config() { echo "Refusing to run: $1" >&2; exit 2; }
+
+[ -n "${SMOKE_BASE_URL:-}" ] || fail_config "SMOKE_BASE_URL is not set"
+[ -n "${SMOKE_MONGO_URI:-}" ] || fail_config "SMOKE_MONGO_URI is not set"
+[ -n "${SMOKE_ADMIN_EMAIL:-}" ] || fail_config "SMOKE_ADMIN_EMAIL is not set"
+[ -n "${SMOKE_ADMIN_PASSWORD:-}" ] || fail_config "SMOKE_ADMIN_PASSWORD is not set"
+[ "${SMOKE_CONFIRM_DISPOSABLE_DB:-}" == "yes" ] || fail_config "set SMOKE_CONFIRM_DISPOSABLE_DB=yes to confirm the database is disposable"
+
+case "$SMOKE_BASE_URL" in
+  http://localhost:*|http://127.0.0.1:*) ;;
+  *) fail_config "SMOKE_BASE_URL must point to a local server (http://localhost:<port> or http://127.0.0.1:<port>)" ;;
+esac
+case "$SMOKE_MONGO_URI" in
+  mongodb://localhost[:/]*|mongodb://127.0.0.1[:/]*) ;;
+  *) fail_config "SMOKE_MONGO_URI must be a local mongodb:// URI" ;;
+esac
+SMOKE_DB_NAME="${SMOKE_MONGO_URI#mongodb://*/}"
+SMOKE_DB_NAME="${SMOKE_DB_NAME%%\?*}"
+shopt -s nocasematch
+if [[ "$SMOKE_DB_NAME" == "$SMOKE_MONGO_URI" || ! "$SMOKE_DB_NAME" =~ (test|smoke) ]]; then
+  fail_config "the database name in SMOKE_MONGO_URI must contain 'test' or 'smoke' (got '${SMOKE_DB_NAME}')"
+fi
+shopt -u nocasematch
+
+BASE="$SMOKE_BASE_URL"
+RUN_ID="$(date +%s)$RANDOM"
+PART_EMAIL="smoke${RUN_ID}@students.iiit.ac.in"
+PART_PASSWORD="Smoke-${RUN_ID}-pw"
+ORG_MANUAL_EMAIL="smokeorg${RUN_ID}@iiit.ac.in"
+ORG_MANUAL_PASSWORD="SmokeOrg-${RUN_ID}"
+ORG_AUTO_NAME="Smoke Auto ${RUN_ID}"
+ORG_AUTO_EMAIL=""
 PASS=0
 FAIL=0
 TOTAL=0
@@ -65,7 +107,7 @@ fi
 print_header "2. Auth: Register Participant"
 RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/auth/register" \
   -H "Content-Type: application/json" \
-  -d '{"firstName":"Test","lastName":"Student","email":"teststudent@students.iiit.ac.in","password":"Test@12345"}')
+  -d "{\"firstName\":\"Smoke\",\"lastName\":\"Participant\",\"email\":\"$PART_EMAIL\",\"password\":\"$PART_PASSWORD\"}")
 BODY=$(echo "$RESPONSE" | sed '$d')
 STATUS=$(echo "$RESPONSE" | tail -n 1)
 run_test "POST /api/auth/register (participant)" "201" "$STATUS" "$BODY"
@@ -76,7 +118,7 @@ echo -e "  ${YELLOW}Participant Token: ${PARTICIPANT_TOKEN:0:30}...${NC}"
 print_header "3. Auth: Login (Admin)"
 RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/auth/login" \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@felicity.iiit.ac.in","password":"adminpassword"}')
+  -d "$(SMOKE_ADMIN_EMAIL="$SMOKE_ADMIN_EMAIL" SMOKE_ADMIN_PASSWORD="$SMOKE_ADMIN_PASSWORD" node -e 'process.stdout.write(JSON.stringify({email:process.env.SMOKE_ADMIN_EMAIL,password:process.env.SMOKE_ADMIN_PASSWORD}))')")
 BODY=$(echo "$RESPONSE" | sed '$d')
 STATUS=$(echo "$RESPONSE" | tail -n 1)
 run_test "POST /api/auth/login (admin)" "200" "$STATUS" "$BODY"
@@ -97,7 +139,7 @@ fi
 print_header "4. Auth: Login (Participant)"
 RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/auth/login" \
   -H "Content-Type: application/json" \
-  -d '{"email":"teststudent@students.iiit.ac.in","password":"Test@12345"}')
+  -d "{\"email\":\"$PART_EMAIL\",\"password\":\"$PART_PASSWORD\"}")
 BODY=$(echo "$RESPONSE" | sed '$d')
 STATUS=$(echo "$RESPONSE" | tail -n 1)
 run_test "POST /api/auth/login (participant)" "200" "$STATUS" "$BODY"
@@ -122,11 +164,11 @@ run_test "GET /api/auth/me (participant)" "200" "$STATUS" "$BODY"
 
 ME_EMAIL=$(json_get "$BODY" "o.data.email")
 TOTAL=$((TOTAL + 1))
-if [ "$ME_EMAIL" == "teststudent@students.iiit.ac.in" ]; then
+if [ "$ME_EMAIL" == "$PART_EMAIL" ]; then
   echo -e "  ${GREEN}✅ PASS${NC} — /me returns correct email"
   PASS=$((PASS + 1))
 else
-  echo -e "  ${RED}❌ FAIL${NC} — Expected email=teststudent@students.iiit.ac.in, got '$ME_EMAIL'"
+  echo -e "  ${RED}❌ FAIL${NC} — Expected email=$PART_EMAIL, got '$ME_EMAIL'"
   FAIL=$((FAIL + 1))
 fi
 
@@ -135,11 +177,12 @@ print_header "6. Admin: Create Organizer (auto-generated)"
 RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/admin/organizers" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -d '{"name":"E-Cell","category":"Entrepreneurship","description":"Entrepreneurship cell of IIIT Hyderabad"}')
+  -d "{\"name\":\"$ORG_AUTO_NAME\",\"category\":\"Smoke Test\",\"description\":\"Created by testAPIs.sh run $RUN_ID\"}")
 BODY=$(echo "$RESPONSE" | sed '$d')
 STATUS=$(echo "$RESPONSE" | tail -n 1)
-run_test "POST /api/admin/organizers (create E-Cell)" "201" "$STATUS" "$BODY"
+run_test "POST /api/admin/organizers (create auto-generated)" "201" "$STATUS" "$BODY"
 ORG_ID=$(json_get "$BODY" "o.data._id")
+ORG_AUTO_EMAIL=$(json_get "$BODY" "o.data.email")
 echo -e "  ${YELLOW}Organizer ID: $ORG_ID${NC}"
 
 # 7. ADMIN: CREATE ORGANIZER (manual)
@@ -147,16 +190,16 @@ print_header "7. Admin: Create Organizer (manual)"
 RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/admin/create-organizer" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -d '{"name":"E-Maestros","email":"emaestros@iiit.ac.in","password":"Emaestros@123","category":"Cultural","description":"Cultural committee"}')
+  -d "{\"name\":\"Smoke Manual $RUN_ID\",\"email\":\"$ORG_MANUAL_EMAIL\",\"password\":\"$ORG_MANUAL_PASSWORD\",\"category\":\"Smoke Test\",\"description\":\"Created by testAPIs.sh\"}")
 BODY=$(echo "$RESPONSE" | sed '$d')
 STATUS=$(echo "$RESPONSE" | tail -n 1)
 run_test "POST /api/admin/create-organizer (manual)" "201" "$STATUS" "$BODY"
 
 # 8. LOGIN ORGANIZER
-print_header "8. Auth: Login (Organizer - E-Maestros)"
+print_header "8. Auth: Login (Organizer - manual)"
 RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/auth/login" \
   -H "Content-Type: application/json" \
-  -d '{"email":"emaestros@iiit.ac.in","password":"Emaestros@123"}')
+  -d "{\"email\":\"$ORG_MANUAL_EMAIL\",\"password\":\"$ORG_MANUAL_PASSWORD\"}")
 BODY=$(echo "$RESPONSE" | sed '$d')
 STATUS=$(echo "$RESPONSE" | tail -n 1)
 run_test "POST /api/auth/login (organizer)" "200" "$STATUS" "$BODY"
@@ -203,7 +246,7 @@ run_test "PUT /api/users/preferences" "200" "$STATUS" "$BODY"
 print_header "12. Edge Case: Non-IIIT email"
 RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/auth/register" \
   -H "Content-Type: application/json" \
-  -d '{"firstName":"Outsider","lastName":"User","email":"outsider@gmail.com","password":"Test@12345"}')
+  -d "{\"firstName\":\"Outsider\",\"lastName\":\"User\",\"email\":\"smoke${RUN_ID}@example.com\",\"password\":\"$PART_PASSWORD\"}")
 BODY=$(echo "$RESPONSE" | sed '$d')
 STATUS=$(echo "$RESPONSE" | tail -n 1)
 run_test "POST /api/auth/register (non-IIIT email → reject)" "400" "$STATUS" "$BODY"
@@ -212,7 +255,7 @@ run_test "POST /api/auth/register (non-IIIT email → reject)" "400" "$STATUS" "
 print_header "13. Edge Case: Duplicate registration"
 RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$BASE/api/auth/register" \
   -H "Content-Type: application/json" \
-  -d '{"firstName":"Test","lastName":"Student","email":"teststudent@students.iiit.ac.in","password":"Test@12345"}')
+  -d "{\"firstName\":\"Smoke\",\"lastName\":\"Participant\",\"email\":\"$PART_EMAIL\",\"password\":\"$PART_PASSWORD\"}")
 BODY=$(echo "$RESPONSE" | sed '$d')
 STATUS=$(echo "$RESPONSE" | tail -n 1)
 run_test "POST /api/auth/register (duplicate → reject)" "400" "$STATUS" "$BODY"
@@ -234,23 +277,25 @@ run_test "GET /api/admin/organizers (participant token → 403)" "403" "$STATUS"
 
 # CLEANUP
 print_header "CLEANUP: Removing test data from DB"
-node -e "
-const mongoose = require('mongoose');
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
-const Participant = require('./models/Participant');
-const Organizer = require('./models/Organizer');
+(
+  cd "$(dirname "$0")/.." &&
+  SMOKE_MONGO_URI="$SMOKE_MONGO_URI" PART_EMAIL="$PART_EMAIL" \
+  ORG_EMAILS="$ORG_MANUAL_EMAIL,$ORG_AUTO_EMAIL" ORG_ID="$ORG_ID" RUN_ID="$RUN_ID" node -e '
+const mongoose = require("mongoose");
+const Participant = require("./models/Participant");
+const Organizer = require("./models/Organizer");
 (async () => {
-  await mongoose.connect(process.env.MONGO_URI);
-  const r1 = await Participant.deleteOne({ email: 'teststudent@students.iiit.ac.in' });
-  const r2 = await Organizer.deleteOne({ email: 'emaestros@iiit.ac.in' });
-  const r3 = await Organizer.deleteOne({ firstName: 'E-Cell' });
-  console.log('  Deleted test participant:', r1.deletedCount);
-  console.log('  Deleted test organizer (E-Maestros):', r2.deletedCount);
-  console.log('  Deleted test organizer (E-Cell):', r3.deletedCount);
+  // Connects only to the explicitly configured disposable database and deletes only the records of this run
+  await mongoose.connect(process.env.SMOKE_MONGO_URI);
+  const orgEmails = process.env.ORG_EMAILS.split(",").filter((e) => e && e.includes(process.env.RUN_ID));
+  const r1 = await Participant.deleteOne({ email: process.env.PART_EMAIL });
+  const r2 = await Organizer.deleteMany({ email: { $in: orgEmails } });
+  console.log("  Deleted smoke-test participants:", r1.deletedCount);
+  console.log("  Deleted smoke-test organizers:", r2.deletedCount);
   await mongoose.connection.close();
-})();
-"
+})().catch((e) => { console.error("  Cleanup failed:", e.message); process.exit(1); });
+'
+)
 
 # SUMMARY
 echo ""

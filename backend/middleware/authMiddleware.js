@@ -1,5 +1,9 @@
 const jwt = require('jsonwebtoken');
 const { findUserById, getModelForRole } = require('../utils/userLookup');
+const { getJwtSecret } = require('../utils/config');
+
+// Organizers disabled by an admin lose access immediately, even with a previously issued token
+const isDisabledAccount = (user) => user.role === 'organizer' && user.accountStatus !== 'Active';
 
 // Verifies the Bearer JWT and attaches the matching user to req.user
 const protect = async (req, res, next) => {
@@ -26,10 +30,7 @@ const protect = async (req, res, next) => {
 
     
     
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || 'your-secret-key-here'
-    );
+    const decoded = jwt.verify(token, getJwtSecret());
 
     
     
@@ -50,12 +51,25 @@ const protect = async (req, res, next) => {
       });
     }
 
-    
+    if (isDisabledAccount(user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been disabled by an admin. Please contact the administrator.',
+      });
+    }
+
     req.user = user;
 
-    
     next();
   } catch (error) {
+    if (error.code === 'JWT_SECRET_MISSING') {
+      console.error('Protect Middleware Error: JWT_SECRET is not configured');
+      return res.status(500).json({
+        success: false,
+        message: 'Server authentication is not configured',
+      });
+    }
+
     console.error('Protect Middleware Error:', error);
 
     
@@ -128,10 +142,7 @@ const optionalAuth = async (req, res, next) => {
       token = req.headers.authorization.split(' ')[1];
 
       if (token) {
-        const decoded = jwt.verify(
-          token,
-          process.env.JWT_SECRET || 'your-secret-key-here'
-        );
+        const decoded = jwt.verify(token, getJwtSecret());
         let user;
         if (decoded.role) {
           const Model = getModelForRole(decoded.role);
@@ -142,7 +153,7 @@ const optionalAuth = async (req, res, next) => {
           user = result ? result.user : null;
         }
         
-        if (user) {
+        if (user && !isDisabledAccount(user)) {
           req.user = user;
         }
       }

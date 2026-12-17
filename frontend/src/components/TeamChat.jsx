@@ -9,6 +9,16 @@ import '../styles/TeamChat.css';
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
 
+// Only http(s) links are rendered as clickable; anything else is shown as plain text
+const isSafeHttpUrl = (value) => {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
 // Real-time team chat component backed by Socket.io with typing indicators and online presence
 const TeamChat = ({ teamId }) => {
   const { user } = useAuth();
@@ -203,6 +213,10 @@ const TeamChat = ({ teamId }) => {
     e.preventDefault();
     const url = linkUrl.trim();
     if (!url || !socketRef.current || !connected) return;
+    if (!isSafeHttpUrl(url)) {
+      setError('Only http:// or https:// links can be shared');
+      return;
+    }
 
     socketRef.current.emit('shareLink', { teamId, url, text: linkText.trim() || url });
     setLinkUrl('');
@@ -316,7 +330,7 @@ const TeamChat = ({ teamId }) => {
                   {isOwn ? 'You' : (msg.senderId?.firstName || 'Unknown')}
                 </span>
                 <div className="team-chat__bubble">
-                  {msg.messageType === 'link' ? (
+                  {msg.messageType === 'link' && isSafeHttpUrl(msg.fileUrl || msg.text) ? (
                     <p className="team-chat__text">
                       <a
                         href={msg.fileUrl || msg.text}
